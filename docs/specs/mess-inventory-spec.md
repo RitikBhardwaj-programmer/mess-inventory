@@ -23,7 +23,7 @@ The hostels have one central store. A store manager receives food items from ven
 | Role | Who | Can do |
 |---|---|---|
 | Admin | Warden / hostel office | Manage items, categories, messes, vendors, users. See all stock and all reports. Resolve disputes. |
-| Store Manager | Central store manager | Add and edit units. Add new items (name, category, unit, reorder level) from the existing categories, also straight from the receipt form when a vendor brings something new. Record vendor receipts. Issue stock to messes. Record store wastage and stock adjustments. See store stock and all issues. |
+| Store Manager | Central store manager | Add and edit units. Add and edit items (name, category, unit, reorder level, active or not) from the existing categories, also straight from the receipt form when a vendor brings something new. Record vendor receipts. Issue stock to messes. Record store wastage and stock adjustments. See store stock and all issues. |
 | Mess Manager | One per hostel mess | See issues sent to their own mess. Accept or dispute them. Record daily consumption and mess wastage. See only their own mess's stock and history. |
 
 There is exactly one active Store Manager. Each mess has exactly one active Mess Manager, and a Mess Manager is linked to exactly one mess. The Admin can replace either (deactivate the old account, link a new one); history keeps the old name. They never see other messes (the API returns 404 for them, as in College Helpdesk).
@@ -34,8 +34,8 @@ There is exactly one active Store Manager. Each mess has exactly one active Mess
   - **Editing:** the name can change at any time. The code can change, and the new code also goes through the duplicate check. `allows_decimal` cannot change from yes to no if any movement already uses a decimal quantity in that unit. A unit in use cannot be deleted.
 - **Category**: name (Grains, Pulses, Dairy, Vegetables, Fruits, Spices, Oil, Other).
 - **Item**: name (unique, case-insensitive), category, unit, reorder_level (optional), is_active. An item's unit cannot change after its first movement.
-- **Mess**: name, hostel name, is_active.
-- **Vendor**: name, phone (optional), is_active.
+- **Mess**: name (unique, ignoring case), hostel name, is_active. A mess with an active Mess Manager cannot be switched off, and a Mess Manager cannot be activated while their mess is off.
+- **Vendor**: name (unique, ignoring case), phone (optional), is_active.
 - **User**: email, name, role, mess (only for a Mess Manager).
 - **StockMovement** (the ledger: append-only, rows are never edited or deleted):
   - `type`: `RECEIPT`, `ISSUE`, `RETURN`, `CONSUME`, `WASTE`, `ADJUST`, `REVERSAL`
@@ -86,7 +86,7 @@ Same as College Helpdesk, so code and knowledge carry over: Django + DRF, Simple
 Hosting for now: a free demo host for the teachers (Render free tier, as the helpdesk demo), with demo data only. Real use later needs college approval and a decision on a college server.
 
 ## 10. Acceptance criteria
-- AC1: An admin can create a category and item. A Store Manager can create and edit units, and create items (also from the receipt form), but not categories. An Admin or Mess Manager cannot create or edit a unit (403). A unit that matches an existing one after normalisation (e.g. "Kgs", "kilogram", "K.G." when `kg` exists) is rejected. A duplicate item name (any case) is rejected for both. The audit log records who created each item.
+- AC1: An admin can create a category and item. A Store Manager can create and edit units, and create and edit items (also create them from the receipt form), but not categories. An Admin or Mess Manager cannot create or edit a unit (403). A unit that matches an existing one after normalisation (e.g. "Kgs", "kilogram", "K.G." when `kg` exists) is rejected. A duplicate item name (any case) is rejected for both. The audit log records who created and who edited each item.
 - AC2: A Store Manager can record a receipt with several items, and the store stock rises by those amounts.
 - AC3: An issue above the store stock is rejected. A valid issue lowers the store stock at once and shows as pending to that mess only.
 - AC4: Mess stock rises only after the Mess Manager accepts. For a disputed issue: Admin cancel returns the full quantity to the store; Admin confirm adds the full quantity to the mess; "Resolve as loss" leaves store −issued, mess +received, and a store `WASTE` row for the difference, saved together or not at all. Only an Admin can resolve a dispute (Store Manager and Mess Manager get 403).

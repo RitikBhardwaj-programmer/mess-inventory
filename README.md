@@ -7,7 +7,8 @@ Django + DRF + PostgreSQL + React (Vite).
 - Plan: [docs/plans/mess-inventory-plan.md](docs/plans/mess-inventory-plan.md)
 - Progress: [docs/plans/mess-inventory-state.md](docs/plans/mess-inventory-state.md)
 
-This is stage 2 of 7: login, the three roles and the user management API. There are no stock
+This is stage 3 of 7: login, the three roles, and the APIs for users, units, categories, items,
+messes and vendors. There are no stock
 features yet, and the Admin has no user management screens until stage 6.
 
 ## Requirements

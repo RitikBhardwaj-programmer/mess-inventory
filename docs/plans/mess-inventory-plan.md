@@ -50,14 +50,16 @@ Copy and adapt, don't re-invent: split settings, JWT auth views and login rate l
 |---|---|---|---|---|
 | Spec + plan (this) | main session | opus | high | design errors fail quietly |
 | Stage 2 roles + stage 4 ledger | new session per stage | opus | high | wrong balances or leaked mess data look right; quiet failures |
-| Stages 1, 3, 5, 6, 7 | new session per stage, from this plan | sonnet | medium | clear plan; failures are loud (tests) |
+| Stages 3, 5, 6 | Antigravity writes the code (`agy -p`, headless) | gemini-4-hydrogen | xhigh | clear plan, loud failures; uses Google quota (user request, 2026-12-15) |
+| Check of stages 3, 5, 6 | main session | this session | current | runs migrations and tests, reads the diff, sends fixes back, commits |
+| Stages 1, 7 | new session per stage, from this plan | sonnet | medium | setup and deploy need commands and secrets |
 | Review after stage 4 (covers 2–4) | subagent | opus | high | ledger maths + access control need strong independent eyes |
 | Second-opinion review of stage 4 | Codex `codex exec -s read-only` | n/a | — | cheap extra check on the riskiest diff, uses ChatGPT quota |
 | Browser walkthrough (stage 6 and live demo) | Antigravity browser agent via `agent-handoff` | n/a | — | clicks through all three roles; easy to verify |
 
 Codex handoffs: stage 4 security + ledger review (CLI installed).
-Antigravity handoffs: stage 6 and stage 7 browser walkthroughs (agy CLI installed).
-Switch needed: build each stage in a new session (opus/high for 2 and 4, sonnet/medium otherwise); state in `docs/plans/mess-inventory-state.md`.
+Antigravity handoffs: code for stages 3, 5 and 6; browser walkthroughs for stages 6 and 7 (agy CLI installed). It does not write the ledger (stage 4).
+Switch needed: stages 2 and 4 in a new session (opus/high), stages 1 and 7 in a new session (sonnet/medium), stages 3, 5 and 6 through `.handoff/` briefs; state in `docs/plans/mess-inventory-state.md`.
 
 ## 6. Verification
 - Per stage: `pytest --cov` (backend), `npm run test` + `npm run lint` (frontend), `ruff check`.

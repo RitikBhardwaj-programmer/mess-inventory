@@ -1,12 +1,22 @@
 # Mess Inventory: state
 
-Last updated: 2026-12-15 (stage 2).
+Last updated: 2026-12-15 (stage 3).
 
 ## Done
 - Stage 1, on `main`: spec, plan, Django skeleton with split settings, `/api/health/`, Postgres
   compose file, Vite + React, CI workflow, README.
 - Stage 2, on `feature/accounts` (not merged): roles, sessions, login limit, user management API,
   login and change password pages, one placeholder home page per role.
+- Stage 3, on `feature/catalog` (cut from `feature/accounts`, not merged): API for units,
+  categories, items, messes and vendors, default units and categories, audit log
+  (`CatalogEvent`). Antigravity wrote the code; Claude tested, reviewed and corrected it.
+
+## Stage 3 verification (2026-12-15)
+Passed: 263 backend tests (99% coverage), ruff, no missing migrations, and the upgrade of the local
+database from stage 2. The frontend did not change, so its tests were not run again.
+
+Acceptance criteria: AC1 is met for the API, except the receipt form (stages 4 and 6). AC6 is met
+for messes. AC10 is met for every catalog endpoint.
 
 ## Stage 2 verification (2026-12-15)
 Passed:
@@ -49,6 +59,13 @@ Nothing.
 - The stage 2 migration makes stage 1 superusers Admins and deactivates all other old accounts.
 - The frontend keeps the access token in memory only. If logout does not reach the server, the page
   says that the user is still logged in.
+- `UnitKey` holds the normalised code and name of each unit. Its unique constraint is the duplicate
+  check, so two requests at once cannot both win. Write units through `catalog/services.py` only.
+- Category, item, mess and vendor names are unique, ignoring case.
+- Admin and Store Manager can both edit items (user decision, 2026-12-15).
+- A Mess Manager cannot be activated while their mess is inactive.
+- `manage.py makemigrations` fails while a hand-written migration depends on one that does not
+  exist yet. Generate the schema migration first, then write the data migration.
 
 ## Known limit
 Each refresh replaces the cookie and ends the old refresh token. If two tabs refresh at the same
@@ -56,11 +73,12 @@ moment (for example when the browser restores its tabs), one can fail and the us
 again. College Helpdesk has the same limit.
 
 ## Left for later stages
-- Stage 3: decide if mess names must be unique. `catalog.Mess` has no such rule yet.
+- Stage 4: an item's unit cannot change after its first movement, and a unit's `allows_decimal`
+  cannot go from yes to no while decimal quantities exist. Neither check exists yet.
 - Stage 7: SPA catch-all, serving `frontend/dist`, `render.yaml`, a WSGI server (`gunicorn` is not
   in the approved dependency list, so it needs approval). Set `NUM_PROXIES` on Render from a
   real request with a known address, not by assumption: the College Helpdesk demo saw 3 entries in
   `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
 
 ## Next step
-Merge `feature/accounts`, then stage 3.
+Merge `feature/accounts` and `feature/catalog`, then stage 4 (stock ledger).

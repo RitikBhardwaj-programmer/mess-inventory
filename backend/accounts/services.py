@@ -8,8 +8,10 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
 from accounts.models import User
+from catalog.models import Mess
 
 LAST_ADMIN = "This is the last active Admin. Make another Admin first."
+INACTIVE_MESS = "This mess is inactive. Activate the mess first."
 
 # The database decides who wins when two requests arrive together; these are its answers in
 # words. Keys are the constraint names in accounts/models.py.
@@ -97,6 +99,10 @@ def set_active(pk, active):
         user = lock_user(pk)
         if not active and is_last_active_admin(user):
             raise ValidationError({"detail": LAST_ADMIN})
+        if active and user.mess_id is not None:
+            # Locked, so the mess cannot be switched off in the same moment.
+            if not Mess.objects.select_for_update().get(pk=user.mess_id).is_active:
+                raise ValidationError({"mess": [INACTIVE_MESS]})
         if user.is_active != active:
             user.is_active = active
             # Also raised here: otherwise a token from before a deactivation would work again
