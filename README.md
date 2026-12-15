@@ -7,7 +7,8 @@ Django + DRF + PostgreSQL + React (Vite).
 - Plan: [docs/plans/mess-inventory-plan.md](docs/plans/mess-inventory-plan.md)
 - Progress: [docs/plans/mess-inventory-state.md](docs/plans/mess-inventory-state.md)
 
-This is stage 1 of 7: the skeleton only. There is no login or stock feature yet.
+This is stage 2 of 7: login, the three roles and the user management API. There are no stock
+features yet, and the Admin has no user management screens until stage 6.
 
 ## Requirements
 
@@ -45,6 +46,13 @@ backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
 backend\.venv\Scripts\python.exe backend\manage.py migrate
 ```
 
+Create the first Admin. The command asks for an email, which must end in `@nitsri.ac.in`
+(`ALLOWED_EMAIL_DOMAIN` in `.env`), and a password:
+
+```powershell
+backend\.venv\Scripts\python.exe backend\manage.py createsuperuser
+```
+
 ```powershell
 backend\.venv\Scripts\python.exe backend\manage.py runserver 8800
 ```
@@ -59,8 +67,23 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Open <http://localhost:5173>. The page shows the API and database status. The API itself is at
-<http://127.0.0.1:8800/api/health/>.
+Open <http://localhost:5173> and log in as the Admin. <http://127.0.0.1:8800/api/health/> shows
+the API and database status.
+
+## Accounts
+
+There is no sign-up. The Admin creates each account through `/api/users/`, and the answer shows a
+temporary password once. The user must replace it before they can do anything else.
+
+| Role | Limit |
+| --- | --- |
+| `ADMIN` | At least one active |
+| `STORE_MANAGER` | One active |
+| `MESS_MANAGER` | One active per mess, and always exactly one mess |
+
+Users are never deleted. To replace a manager, deactivate the old account, then create or
+reactivate the new one. Five wrong passwords for one email from one address block the login for
+15 minutes.
 
 ## Checks
 

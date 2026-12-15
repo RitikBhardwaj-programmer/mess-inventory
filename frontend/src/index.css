@@ -118,6 +118,23 @@ a:hover {
   outline-offset: 2px;
 }
 
+/* Hidden until a keyboard user reaches it with Tab. */
+.skip-link {
+  position: absolute;
+  left: var(--space-4);
+  top: -100px;
+  z-index: 10;
+  padding: var(--space-2) var(--space-4);
+  background: var(--white);
+  color: var(--navy);
+  font-weight: 600;
+  border-radius: var(--radius);
+}
+
+.skip-link:focus {
+  top: var(--space-2);
+}
+
 /* ----- Page frame ----- */
 
 main {
@@ -143,8 +160,26 @@ main {
 }
 
 .site-topbar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
   padding-top: var(--space-2);
   padding-bottom: var(--space-2);
+}
+
+.site-topbar .who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.site-topbar a {
+  color: var(--white);
 }
 
 .site-brand {
@@ -209,7 +244,26 @@ main {
   font-size: 24px;
 }
 
+.narrow-panel input {
+  width: 100%;
+}
+
+.narrow-panel form {
+  margin-bottom: var(--space-4);
+}
+
+.meta {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
 /* ----- Forms and buttons ----- */
+
+form > label {
+  display: block;
+  margin-bottom: var(--space-3);
+  font-weight: 500;
+}
 
 input,
 select,
@@ -250,6 +304,21 @@ button:disabled {
   border-color: var(--disabled-bg);
   color: var(--disabled-ink);
   cursor: not-allowed;
+}
+
+.site-topbar button {
+  background: transparent;
+  border-color: var(--white);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-3);
+}
+
+.site-topbar button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 15%);
+}
+
+.site-topbar :focus-visible {
+  outline-color: var(--white);
 }
 
 /* ----- Tables: wide ones scroll inside their own box ----- */

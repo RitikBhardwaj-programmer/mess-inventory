@@ -15,7 +15,7 @@ export default [
       globals: {
         document: 'readonly',
         fetch: 'readonly',
-        AbortController: 'readonly',
+        Response: 'readonly',
       },
     },
   },
