@@ -8,19 +8,17 @@ Last updated: 2026-12-15 (stage 1).
   `accounts.User` with its first migration, empty `catalog`, `stock`, `reports` apps, Postgres
   compose file, Vite + React home page, CI workflow, README.
 
-## In progress: stage 1 verification
-Docker was not running and the user has to decide whether to start it (it also starts their
-networking lab containers). **Not verified:**
-- `docker compose up -d` gives a healthy database.
-- `migrate` runs on it.
-- The 5 database tests (`pytest -m django_db`): health 200, create user, superuser,
-  case-insensitive login, case-insensitive unique email.
-- The home page shows a healthy API and database through the Vite proxy.
-- CI has not run: there is no GitHub repository yet.
+## Stage 1 verification (2026-12-15)
+Passed: the compose database is healthy, `migrate`, no pending migrations, 10 backend tests,
+ruff, frontend lint, 4 tests and build, and the home page shows API and database "ok" through
+the Vite proxy. The page renders at desktop and 375 px width.
 
-Verified without a database: `manage.py check`, the migration is current, ruff, 5 backend tests,
-frontend lint, 4 tests and build. The home page renders at desktop and 375 px width; with Django
-down it shows "unreachable" (`runserver` exits when the database does not answer).
+**Not verified:** CI has not run, because there is no GitHub repository yet.
+
+Note: `runserver` exits when the database does not answer, so start the database first.
+
+## In progress
+Nothing.
 
 ## Decisions
 - Ports: Django 8800, Vite 5173, Postgres 55440.
@@ -38,4 +36,4 @@ down it shows "unreachable" (`runserver` exits when the database does not answer
   in the approved dependency list, so it needs approval).
 
 ## Next step
-Run the unverified checks when Docker is up, then stage 2 (accounts and roles).
+Merge `feature/scaffold`, then stage 2 (accounts and roles).
