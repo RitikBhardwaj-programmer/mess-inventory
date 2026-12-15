@@ -1,0 +1,91 @@
+# NIT Srinagar Mess Inventory
+
+Tracks food stock from the vendor to the central store, the hostel messes and daily consumption.
+Django + DRF + PostgreSQL + React (Vite).
+
+- Spec: [docs/specs/mess-inventory-spec.md](docs/specs/mess-inventory-spec.md)
+- Plan: [docs/plans/mess-inventory-plan.md](docs/plans/mess-inventory-plan.md)
+- Progress: [docs/plans/mess-inventory-state.md](docs/plans/mess-inventory-state.md)
+
+This is stage 1 of 7: the skeleton only. There is no login or stock feature yet.
+
+## Requirements
+
+Python 3.12, Node.js 24, Docker Desktop.
+
+## Setup (Windows PowerShell, from the repository root)
+
+Create `.env`, then fill in `DJANGO_SECRET_KEY` and `POSTGRES_PASSWORD`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+```powershell
+py -3.12 -c "import secrets; print(secrets.token_urlsafe(50))"
+```
+
+Start the database (port 55440, bound to localhost):
+
+```powershell
+docker compose up -d --wait
+```
+
+Install and start the backend:
+
+```powershell
+py -3.12 -m venv backend\.venv
+```
+
+```powershell
+backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+```
+
+```powershell
+backend\.venv\Scripts\python.exe backend\manage.py migrate
+```
+
+```powershell
+backend\.venv\Scripts\python.exe backend\manage.py runserver 8800
+```
+
+In a second terminal, install and start the frontend:
+
+```powershell
+npm --prefix frontend ci
+```
+
+```powershell
+npm --prefix frontend run dev
+```
+
+Open <http://localhost:5173>. The page shows the API and database status. The API itself is at
+<http://127.0.0.1:8800/api/health/>.
+
+## Checks
+
+Backend (the database must be running):
+
+```powershell
+cd backend; .venv\Scripts\python.exe -m pytest --cov; .venv\Scripts\ruff.exe check .; .venv\Scripts\ruff.exe format --check .
+```
+
+Frontend:
+
+```powershell
+cd frontend; npm run lint; npm run test; npm run build
+```
+
+## Ports
+
+| Service | Port | Note |
+| --- | --- | --- |
+| Vite | 5173 | |
+| Django | 8800 | Windows often reserves the ranges around 8000 |
+| PostgreSQL | 55440 | 5432 and 5433 are taken on the development PC |
+
+If a server fails with "permission denied", check the ranges Windows has reserved:
+
+```powershell
+netsh interface ipv4 show excludedportrange protocol=tcp
+```
