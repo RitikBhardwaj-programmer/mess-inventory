@@ -58,8 +58,9 @@ again. College Helpdesk has the same limit.
 ## Left for later stages
 - Stage 3: decide if mess names must be unique. `catalog.Mess` has no such rule yet.
 - Stage 7: SPA catch-all, serving `frontend/dist`, `render.yaml`, a WSGI server (`gunicorn` is not
-  in the approved dependency list, so it needs approval). Set `NUM_PROXIES=1` on Render, or the
-  login limit sees the proxy's address instead of the user's.
+  in the approved dependency list, so it needs approval). Set `NUM_PROXIES` on Render from a
+  real request with a known address, not by assumption: the College Helpdesk demo saw 3 entries in
+  `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
 
 ## Next step
 Merge `feature/accounts`, then stage 3.
