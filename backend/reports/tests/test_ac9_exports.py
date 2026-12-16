@@ -13,7 +13,7 @@ import pytest
 
 from accounts.tests.helpers import make_mess
 from catalog.tests.helpers import make_item
-from reports import exporters, queries
+from reports import exporters, queries, views
 from stock import services
 from stock.tests.helpers import (
     CONSUMPTION,
@@ -70,10 +70,19 @@ def _table_rows_from_csv(content: bytes, section_count: int):
 
 
 def test_ac9_all_reports_export_to_csv_xlsx_and_pdf_with_same_numbers(
-    admin, admin_user, store, mess, vendor, mess_a, rice, dal
+    admin, admin_user, store, mess, vendor, mess_a, rice, dal, monkeypatch
 ):
     _seed_all_reports(admin, store, mess, vendor, mess_a, rice, dal)
     d_from, d_to = days_ago(2), days_ago(0)
+
+    captured_reports = []
+    real_to_pdf = exporters.to_pdf
+
+    def spy_to_pdf(report, user):
+        captured_reports.append((report, user))
+        return real_to_pdf(report, user)
+
+    monkeypatch.setitem(views.EXPORT_HANDLERS, "pdf", ("application/pdf", spy_to_pdf))
 
     endpoints = [
         ("issues", f"{REPORTS}issues/", {"date_from": d_from, "date_to": d_to}, "issue-report"),
@@ -162,6 +171,22 @@ def test_ac9_all_reports_export_to_csv_xlsx_and_pdf_with_same_numbers(
         assert pdf_resp["Content-Type"] == "application/pdf"
         assert f'filename="{slug}_{d_from}_{d_to}.pdf"' in pdf_resp["Content-Disposition"]
         assert pdf_resp.content.startswith(b"%PDF")
+
+        report_obj, export_user = captured_reports[-1]
+        _, _, _, pdf_tables, pdf_raw_rows = exporters.build_pdf_story(report_obj, export_user)
+        assert len(pdf_tables) == len(sections)
+        for sec, table, raw_rows in zip(sections, pdf_tables, pdf_raw_rows, strict=True):
+            assert table.repeatRows == 1
+            assert len(raw_rows) == len(sec["rows"]) + 1
+            for json_row, pdf_row in zip(sec["rows"], raw_rows[1:], strict=True):
+                for col_idx, col in enumerate(sec["columns"]):
+                    if col["kind"] == "quantity":
+                        val = json_row[col["key"]]
+                        if val is None:
+                            assert pdf_row[col_idx] == ""
+                        else:
+                            assert Decimal(pdf_row[col_idx]) == Decimal(val)
+                            assert not pdf_row[col_idx].endswith(".000")
 
     # Verify LongTable repeatRows == 1 and row values for a 3+ page PDF.
     many_messes = [make_mess(f"Demo Extra Mess {i:02d}") for i in range(1, 5)]
