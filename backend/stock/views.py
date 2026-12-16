@@ -226,7 +226,9 @@ class MovementCorrectView(APIView):
 
     def post(self, request, pk):
         movements = visible_movements(request.user)
-        get_object_or_404(movements, pk=pk)
+        movement = get_object_or_404(movements, pk=pk)
+        fields = serializers.sent_replacement_fields(request.data)
+        services.check_correctable(request.user, movement, fields)
         data = _validated(serializers.CorrectSerializer, request)
         return _entry_response(services.correct(request.user, movements, pk, data))
 

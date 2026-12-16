@@ -2,6 +2,8 @@
 
 import pytest
 
+from accounts.models import User
+from accounts.tests.helpers import USERS, client_for, make_user
 from stock.models import StockMovement
 from stock.tests.helpers import (
     ADJUSTMENTS,
@@ -124,6 +126,81 @@ def test_ac6_a_request_id_of_another_mess_shows_nothing(stock_mess, mess, other_
     post(mess, CONSUMPTION, body, expect=201)
 
     assert list(post(other_mess, CONSUMPTION, body, expect=400).json()) == ["request_id"]
+
+
+def set_user(admin, user, **fields):
+    response = admin.patch(f"{USERS}{user.pk}/", fields, format="json")
+    assert response.status_code == 200, response.content
+
+
+@pytest.mark.parametrize("url", [RETURNS, CONSUMPTION, WASTAGE])
+def test_ac6_a_repeated_request_shows_nothing_of_a_mess_that_the_user_left(
+    stock_mess, admin, mess, mess_manager, mess_b, rice, url
+):
+    stock_mess({rice: 5})
+    body = entry([{"item": rice.pk, "quantity": "1", "reason": "spoiled"}])
+    post(mess, url, body, expect=201)
+    set_user(admin, mess_manager, mess=mess_b.pk)
+
+    assert list(post(mess, url, body, expect=400).json()) == ["request_id"]
+
+
+def test_ac6_a_repeated_request_shows_no_store_row_to_a_former_store_manager(
+    receive, admin, store, store_manager, mess_a, rice
+):
+    receive({rice: 5})
+    body = entry([{"item": rice.pk, "quantity": "1", "reason": "rats"}])
+    post(store, WASTAGE, body, expect=201)
+    set_user(admin, store_manager, role="MESS_MANAGER", mess=mess_a.pk)
+
+    assert list(post(store, WASTAGE, body, expect=400).json()) == ["request_id"]
+
+
+def test_ac6_a_repeated_correction_shows_a_former_admin_no_other_mess(
+    stock_mess, admin, mess_a, mess_b, rice
+):
+    """The corrected issue is at Mess A, where they are now; the new one is at Mess B."""
+    [row] = stock_mess({rice: 5})
+    second_admin = make_user("admin2")
+    client = client_for(second_admin)
+    body = correction(replacement={"mess": mess_b.pk})
+    url = f"{MOVEMENTS}{row['id']}/correct/"
+    post(client, url, body, expect=201)
+    set_user(admin, User.objects.get(role="MESS_MANAGER", mess=mess_a), role="ADMIN", mess=None)
+    set_user(admin, second_admin, role="MESS_MANAGER", mess=mess_a.pk)
+
+    assert "movements" not in post(client, url, body, expect=403).json()
+
+
+def test_ac6_a_repeated_request_may_leave_out_or_name_the_own_mess(
+    stock_mess, mess, mess_a, rice, mess_stock
+):
+    stock_mess({rice: 5})
+    body = entry({rice: 1})
+    first = post(mess, CONSUMPTION, body, expect=201)
+
+    second = post(mess, CONSUMPTION, {**body, "mess": mess_a.pk}, expect=200)
+
+    assert second.json() == first.json()
+    assert mess_stock() == {"Rice": 4}
+
+
+def test_ac6_a_correction_does_not_show_whether_an_id_exists(
+    stock_mess, mess, mess_b, vendor, rice
+):
+    [issue] = stock_mess({rice: 5})
+    [eaten] = save(mess, CONSUMPTION, {rice: 1})
+    url = f"{MOVEMENTS}{eaten['id']}/correct/"
+    [reversal, _] = post(mess, url, correction(replacement={"quantity": "2"})).json()["movements"]
+
+    for row, status in ((eaten, 400), (issue, 403), (reversal, 400)):
+        for field, real in (("mess", mess_b.pk), ("vendor", vendor.pk)):
+            url = f"{MOVEMENTS}{row['id']}/correct/"
+            answers = [
+                post(mess, url, correction(replacement={field: pk}), expect=status).json()
+                for pk in (real, 999999)
+            ]
+            assert answers[0] == answers[1], (row["type"], field)
 
 
 def test_ac6_a_correction_that_moves_an_issue_shows_each_mess_its_own_part(

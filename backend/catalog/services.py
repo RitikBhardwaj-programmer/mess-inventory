@@ -97,6 +97,12 @@ def _unit_keys(code, name):
         errors["code"] = ["Enter a valid unit code."]
     if not name_key:
         errors["name"] = ["Enter a valid unit name."]
+    # Lower case can be longer than the text that the serializer measured.
+    max_length = UnitKey._meta.get_field("key").max_length
+    if len(code_key) > max_length:
+        errors["code"] = ["This unit code is too long."]
+    if len(name_key) > max_length:
+        errors["name"] = ["This unit name is too long."]
     if errors:
         raise ValidationError(errors)
     return code_key, name_key

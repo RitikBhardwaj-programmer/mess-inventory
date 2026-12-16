@@ -210,6 +210,21 @@ def test_ac1_unit_normalising_to_nothing_is_rejected(api, store_manager, bad):
     assert CatalogEvent.objects.count() == 0
 
 
+def test_a_unit_whose_normalised_key_is_too_long_is_rejected(api, store_manager):
+    """Lower case turns U+0130 into two characters, so a name that fits can have a key that does
+    not fit."""
+    unit = make_unit("tin", "Tin", False)
+    bearer(api, store_manager)
+    long_name = "\u0130" * 60
+
+    created = api.post(UNITS, {"code": "crt", "name": long_name}, format="json")
+    edited = api.patch(f"{UNITS}{unit.pk}/", {"name": long_name}, format="json")
+
+    assert (created.status_code, edited.status_code) == (400, 400)
+    assert list(created.json()) == list(edited.json()) == ["name"]
+    assert CatalogEvent.objects.count() == 0
+
+
 def test_ac1_unit_used_by_item_cannot_be_deleted(api, store_manager):
     unit = ensure_unit("kg", "Kilogram", True)
     category = ensure_category("Grains")

@@ -5,6 +5,7 @@ from rest_framework import serializers
 from accounts.models import User
 from accounts.services import LAST_ADMIN, is_last_active_admin
 from catalog.models import Mess
+from config.fields import IdField
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -68,9 +69,7 @@ class _RoleAndMessSerializer(serializers.ModelSerializer):
     "one active manager" constraints: accounts/services.py reports those from the database."""
 
     role = serializers.ChoiceField(choices=User.Role.choices)
-    mess = serializers.PrimaryKeyRelatedField(
-        queryset=Mess.objects.filter(is_active=True), allow_null=True, required=False
-    )
+    mess = IdField(queryset=Mess.objects.filter(is_active=True), allow_null=True, required=False)
 
     def validate(self, attrs):
         role = attrs.get("role", getattr(self.instance, "role", None))

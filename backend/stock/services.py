@@ -241,6 +241,9 @@ class _PayloadEncoder(DjangoJSONEncoder):
 def _once(actor, action, data, write):
     """Run `write(request)` in a transaction, at most once per `data["request_id"]`.
 
+    `data` must name the location of the rows, because the user can get another mess between
+    two requests and must not see the rows of the old one.
+
     Returns (movements of the request, created). The unique request row comes first: a second
     save with the same UUID waits there until the first one ends. Then it gets the first result,
     or runs itself if the first one failed.
@@ -345,14 +348,14 @@ def return_stock(actor, mess, data):
     def write(request):
         _add_entry(request, data, type=Type.RETURN, mess=mess, status=Status.PENDING)
 
-    return _once(actor, "RETURN", data, write)
+    return _once(actor, "RETURN", {**data, "mess": mess}, write)
 
 
 def consume(actor, mess, data):
     def write(request):
         _add_entry(request, data, type=Type.CONSUME, mess=mess)
 
-    return _once(actor, "CONSUME", data, write)
+    return _once(actor, "CONSUME", {**data, "mess": mess}, write)
 
 
 def waste(actor, mess, data):
@@ -361,7 +364,7 @@ def waste(actor, mess, data):
     def write(request):
         _add_entry(request, data, type=Type.WASTE, mess=mess)
 
-    return _once(actor, "WASTE", data, write)
+    return _once(actor, "WASTE", {**data, "mess": mess}, write)
 
 
 def adjust(actor, mess, data):
@@ -370,7 +373,7 @@ def adjust(actor, mess, data):
     def write(request):
         _add_entry(request, data, type=Type.ADJUST, mess=mess)
 
-    return _once(actor, "ADJUST", data, write)
+    return _once(actor, "ADJUST", {**data, "mess": mess}, write)
 
 
 # --- Status of an issue or a return ---
@@ -517,11 +520,21 @@ def _replacement(target, changes, note):
     return StockMovement(**{**fields, **changes})
 
 
-def _check_replacement_fields(target, changes):
+def check_correctable(actor, target, fields):
+    """Whether `actor` can correct `target`, which they can see, by changing these fields.
+
+    The view calls it before it looks up any id in the request. Otherwise the answer would show a
+    Mess Manager whether another mess or a vendor exists. It needs no lock: only the status of a
+    row can change.
+    """
+    if target.type == Type.REVERSAL:
+        raise ValidationError({"detail": "A reversal cannot be corrected."})
+    if not may_correct(actor, target):
+        raise PermissionDenied("Your role cannot correct this entry.")
     allowed = {"item", "quantity", "date"} | REPLACEMENT_FIELDS[target.type]
     unused = {
         name: [f"A {target.get_type_display().lower()} does not use this field."]
-        for name in changes
+        for name in fields
         if name not in allowed
     }
     if unused:
@@ -538,13 +551,8 @@ def correct(actor, movements, pk, data):
     note = data["note"]
 
     def write(request):
-        # These checks need no lock: only the status of a row can change.
         seen = get_object_or_404(movements, pk=pk)
-        if seen.type == Type.REVERSAL:
-            raise ValidationError({"detail": "A reversal cannot be corrected."})
-        if not may_correct(actor, seen):
-            raise PermissionDenied("Your role cannot correct this entry.")
-        _check_replacement_fields(seen, changes)
+        check_correctable(actor, seen, changes)
 
         # New entries need an active vendor, mess and item, but a correction may keep the
         # inactive ones of the old row. So only a changed one is checked.

@@ -7,6 +7,7 @@ from rest_framework import serializers
 from accounts.models import User
 from catalog.models import Category, Item, Mess, Unit, Vendor, clean_name
 from catalog.units import normalise_unit
+from config.fields import IdField
 
 
 class _CleanedNameMixin:
@@ -44,6 +45,8 @@ class CategorySerializer(_CleanedNameMixin, serializers.ModelSerializer):
 
 
 class ItemSerializer(_CleanedNameMixin, serializers.ModelSerializer):
+    serializer_related_field = IdField
+
     category_name = serializers.CharField(source="category.name", read_only=True)
     unit_code = serializers.CharField(source="unit.code", read_only=True)
     allows_decimal = serializers.BooleanField(source="unit.allows_decimal", read_only=True)

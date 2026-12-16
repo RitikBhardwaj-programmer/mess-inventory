@@ -9,6 +9,7 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from catalog.models import Item, Mess, Vendor
+from config.fields import IdField
 from stock.models import MovementEvent, StockMovement
 
 MAX_ROWS = 200
@@ -31,7 +32,7 @@ def _optional_note():
 
 
 class RowSerializer(serializers.Serializer):
-    item = serializers.PrimaryKeyRelatedField(queryset=Item.objects.all())
+    item = IdField(queryset=Item.objects.all())
     quantity = _quantity()
 
 
@@ -50,13 +51,13 @@ class _EntrySerializer(serializers.Serializer):
 
 
 class ReceiptSerializer(_EntrySerializer):
-    vendor = serializers.PrimaryKeyRelatedField(queryset=Vendor.objects.all())
+    vendor = IdField(queryset=Vendor.objects.all())
     invoice_no = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
     rows = RowSerializer(many=True, allow_empty=False, max_length=MAX_ROWS)
 
 
 class IssueSerializer(_EntrySerializer):
-    mess = serializers.PrimaryKeyRelatedField(queryset=Mess.objects.all())
+    mess = IdField(queryset=Mess.objects.all())
     rows = RowSerializer(many=True, allow_empty=False, max_length=MAX_ROWS)
 
 
@@ -97,12 +98,12 @@ class ResolveLossSerializer(RequiredNoteSerializer):
 class ReplacementSerializer(serializers.Serializer):
     """Only the fields that change; the others keep the value of the corrected row."""
 
-    item = serializers.PrimaryKeyRelatedField(queryset=Item.objects.all(), required=False)
+    item = IdField(queryset=Item.objects.all(), required=False)
     quantity = _quantity(required=False)
     date = serializers.DateField(required=False)
-    vendor = serializers.PrimaryKeyRelatedField(queryset=Vendor.objects.all(), required=False)
+    vendor = IdField(queryset=Vendor.objects.all(), required=False)
     invoice_no = serializers.CharField(max_length=50, required=False, allow_blank=True)
-    mess = serializers.PrimaryKeyRelatedField(queryset=Mess.objects.all(), required=False)
+    mess = IdField(queryset=Mess.objects.all(), required=False)
     direction = serializers.ChoiceField(choices=StockMovement.Direction.choices, required=False)
     reason = _reason(required=False)
 
@@ -110,6 +111,14 @@ class ReplacementSerializer(serializers.Serializer):
         if not attrs:
             raise serializers.ValidationError("Change at least one field, or send null.")
         return attrs
+
+
+def sent_replacement_fields(data):
+    """The fields in the `replacement` of an unchecked request body. Reads no value."""
+    replacement = data.get("replacement") if isinstance(data, dict) else None
+    if not isinstance(replacement, dict):
+        return []
+    return [name for name in ReplacementSerializer().fields if name in replacement]
 
 
 class CorrectSerializer(serializers.Serializer):
