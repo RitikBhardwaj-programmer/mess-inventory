@@ -8,9 +8,9 @@ Django + DRF + PostgreSQL + React (Vite).
 - Finish the remaining stages: [docs/plans/continue-v1.md](docs/plans/continue-v1.md)
 - Progress: [docs/plans/mess-inventory-state.md](docs/plans/mess-inventory-state.md)
 
-This is stage 5 of 7: login, the three roles, the APIs for users, catalog and stock, plus Admin
-reports, CSV/Excel/PDF exports and `seed_demo`. The stock, user management and report screens come
-in stage 6.
+This is stage 6 of 7: login, the three roles, the APIs for users, catalog, stock and reports,
+plus all React screens for Admin, Store Manager and Mess Manager (`seed_demo` for demo data).
+Stage 7 covers GitHub CI and demo hosting.
 
 ## Requirements
 
@@ -109,6 +109,19 @@ backend\.venv\Scripts\python.exe backend\manage.py seed_demo
 
 Never set `DEMO_DATA=true` on a production or real database. The command refuses to run without
 `DEMO_DATA=true` and does nothing if any stock movement already exists.
+
+## Screens
+
+- **Admin (`/admin`)**: Dashboard (low stock, disputes, pending handovers, messes missing yesterday's
+  consumption, store stock), Disputes (`/admin/disputes`), New stock entry (`/admin/entries/new`),
+  History (`/admin/history`), Reports with CSV/Excel/PDF downloads (`/admin/reports/:report`),
+  Items, Categories, Units (read-only), Messes, Vendors, Users.
+- **Store Manager (`/store`)**: Home (pending returns, low stock), Record receipt with inline New
+  item (`/store/receipts/new`), Issue to a mess (`/store/issues/new`), Returns (`/store/returns`),
+  Wastage, Adjustment, Store stock, History, Items, Units.
+- **Mess Manager (`/mess`)**: Home (pending issues with Accept/Accept all/Dispute, today's
+  consumption reminder, mess stock), Daily consumption (`/mess/consumption`), Return stock,
+  Wastage, Mess stock, History.
 
 ## Known limits
 

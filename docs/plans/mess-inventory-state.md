@@ -1,6 +1,6 @@
 # Mess Inventory: state
 
-Last updated: 2026-12-16 (stage 5: reports, exports and demo data).
+Last updated: 2026-12-16 (stage 6: all frontend screens).
 
 ## Done
 - Stage 1, on `main`: spec, plan, Django skeleton with split settings, `/api/health/`, Postgres
@@ -12,8 +12,11 @@ Last updated: 2026-12-16 (stage 5: reports, exports and demo data).
   (`CatalogEvent`). Antigravity wrote the code; Claude tested, reviewed and corrected it.
 - Stage 4, on `main`: the stock ledger, its service and API, and the two
   catalog checks that stage 3 left open (merged from `feature/ledger`).
-- Stage 5, on `feature/reports`: Admin dashboard API, five report endpoints with CSV, Excel and PDF
-  exports, and `manage.py seed_demo`.
+- Stage 5, on `main`: Admin dashboard API, five report endpoints with CSV, Excel and PDF
+  exports, and `manage.py seed_demo` (merged from `feature/reports`, after Codex review fix).
+- Stage 6, on `feature/frontend` (6a–6d): shared API/date/quantity/error helpers, navigation,
+  Admin master data and users, Store Manager screens, Mess Manager screens, Admin dashboard,
+  disputes, entries, and reports with authenticated file downloads.
 
 ## Stock API (stage 4)
 All paths start with `/api/stock/`. A = Admin, S = Store Manager, M = Mess Manager. A wrong role
@@ -76,6 +79,13 @@ All paths start with `/api/reports/` and require `ADMIN` (other roles get 403; a
   (`item-ledger/` also includes `"has_negative_day": true|false`). `kind` is `"text"`, `"date"` (`YYYY-MM-DD` or `null`), or `"quantity"` (3-decimal string or `null`).
 - Dashboard JSON shape:
   `{"store_stock": [{"item", "item_name", "unit_code", "balance", "reorder_level", "is_low"}], "low_stock_count", "pending_issues": {"count", "oldest": [...]}, "disputed": {"count", "oldest": [...]}, "pending_returns": {"count", "oldest": [...]}, "messes_without_consumption_yesterday": [{"id", "name"}]}`.
+
+## Stage 6 verification (2026-12-16)
+Passed: frontend ESLint + Prettier (`npm run lint`), 49 Vitest unit/component tests (`npm run test`),
+and production Vite build (`npm run build`). Backend did not change in stage 6.
+
+**Not verified:** live browser walkthrough at desktop and 375 px against a seeded local server,
+and CI (no GitHub repository yet).
 
 ## Stage 5 verification (2026-12-16)
 Passed: 579 backend tests (99% coverage), `ruff check .`, `ruff format --check .`, and
@@ -231,5 +241,6 @@ outside `cp1252` are replaced with `?` in PDF exports (CSV and Excel preserve fu
   `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
 
 ## Next step
-Review and merge `feature/reports` into `main`, then start stage 6 (frontend, parts 6a to 6d) on
-`feature/frontend`. [continue-v1.md](continue-v1.md) says how.
+Run the browser walkthrough and independent review on `feature/frontend`, merge into `main`, then
+start stage 7 (GitHub, CI and Render demo hosting) once user decisions (`gunicorn`, Neon, private
+GitHub repo) are confirmed. [continue-v1.md](continue-v1.md) says how.

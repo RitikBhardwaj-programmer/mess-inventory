@@ -25,7 +25,19 @@ function fakeClient(user, overrides = {}) {
     login: vi.fn(),
     logout: vi.fn().mockResolvedValue(undefined),
     changePassword: vi.fn(),
-    request: vi.fn().mockResolvedValue([]),
+    request: vi.fn(async (path) => {
+      if (path === '/api/reports/dashboard/') {
+        return {
+          store_stock: [],
+          low_stock_count: 0,
+          pending_issues: { count: 0, oldest: [] },
+          disputed: { count: 0, oldest: [] },
+          pending_returns: { count: 0, oldest: [] },
+          messes_without_consumption_yesterday: [],
+        };
+      }
+      return [];
+    }),
     download: vi.fn(),
     setSessionChangeHandler: vi.fn(),
     ...overrides,
@@ -55,7 +67,7 @@ const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('each role has its own home page', () => {
   test.each([
-    [ADMIN, '/admin', 'Admin home'],
+    [ADMIN, '/admin', 'Admin dashboard'],
     [STORE, '/store', 'Store home'],
     [MESS, '/mess', 'Mess home'],
   ])('%o', async (user, home, title) => {
@@ -168,7 +180,7 @@ describe('logout', () => {
   test('ends at the login page', async () => {
     const client = fakeClient(ADMIN);
     open('/admin', client);
-    await heading('Admin home');
+    await heading('Admin dashboard');
 
     click('Log out');
 
@@ -179,7 +191,7 @@ describe('logout', () => {
   test('says so when the server did not answer, because the session is still open', async () => {
     const logout = vi.fn().mockRejectedValue(new TypeError('network error'));
     open('/admin', fakeClient(ADMIN, { logout }));
-    await heading('Admin home');
+    await heading('Admin dashboard');
 
     click('Log out');
 
@@ -191,7 +203,7 @@ describe('logout', () => {
 test('a session that ended on the server leads to the login page', async () => {
   const client = fakeClient(ADMIN);
   open('/admin', client);
-  await heading('Admin home');
+  await heading('Admin dashboard');
 
   client.setSessionChangeHandler.mock.calls.at(-1)[0](null);
 

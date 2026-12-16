@@ -13,7 +13,7 @@ function blankRow(key) {
   return { key, item: '', quantity: '' };
 }
 
-export default function MessReturnPage() {
+export default function MessReturnPage({ embedded = false } = {}) {
   const { user, api } = useAuth();
   const isAdmin = user.role === 'ADMIN';
 
@@ -114,8 +114,8 @@ export default function MessReturnPage() {
   const mergedRowErrors = { ...action.rowErrors, ...localRowErrors };
   const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
 
-  return (
-    <PageFrame title="Return stock to store">
+  const content = (
+    <>
       <Notice>{notice}</Notice>
       <form onSubmit={submit}>
         <div className="form-grid">
@@ -172,6 +172,8 @@ export default function MessReturnPage() {
           Save return
         </button>
       </form>
-    </PageFrame>
+    </>
   );
+
+  return embedded ? content : <PageFrame title="Return stock to store">{content}</PageFrame>;
 }

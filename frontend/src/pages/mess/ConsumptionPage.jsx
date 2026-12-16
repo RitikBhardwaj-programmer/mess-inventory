@@ -15,7 +15,7 @@ function isZeroText(raw) {
   return /^0+(?:\.0+)?$/.test(text);
 }
 
-export default function ConsumptionPage() {
+export default function ConsumptionPage({ embedded = false } = {}) {
   const { user, api } = useAuth();
   const isAdmin = user.role === 'ADMIN';
 
@@ -167,8 +167,8 @@ export default function ConsumptionPage() {
   const loadError = balancesState.error || existingState.error;
   const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
 
-  return (
-    <PageFrame title="Daily consumption">
+  const content = (
+    <>
       <Notice>{notice}</Notice>
       <form onSubmit={submit}>
         <div className="form-grid">
@@ -307,6 +307,8 @@ export default function ConsumptionPage() {
           existingState.reload();
         }}
       />
-    </PageFrame>
+    </>
   );
+
+  return embedded ? content : <PageFrame title="Daily consumption">{content}</PageFrame>;
 }

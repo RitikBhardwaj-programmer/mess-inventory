@@ -13,7 +13,7 @@ function blankRow(key) {
   return { key, item: '', quantity: '', direction: 'DECREASE', reason: '' };
 }
 
-export default function AdjustmentPage() {
+export default function AdjustmentPage({ embedded = false } = {}) {
   const { user, api } = useAuth();
   const isAdmin = user.role === 'ADMIN';
 
@@ -116,8 +116,8 @@ export default function AdjustmentPage() {
   const mergedRowErrors = { ...action.rowErrors, ...localRowErrors };
   const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
 
-  return (
-    <PageFrame title="Stock adjustment">
+  const content = (
+    <>
       <Notice>{notice}</Notice>
       <form onSubmit={submit}>
         <div className="form-grid">
@@ -177,6 +177,8 @@ export default function AdjustmentPage() {
           Save adjustment
         </button>
       </form>
-    </PageFrame>
+    </>
   );
+
+  return embedded ? content : <PageFrame title="Stock adjustment">{content}</PageFrame>;
 }

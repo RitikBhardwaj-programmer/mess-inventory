@@ -13,7 +13,7 @@ function blankRow(key) {
   return { key, item: '', quantity: '', reason: '' };
 }
 
-export default function WastagePage() {
+export default function WastagePage({ embedded = false } = {}) {
   const { user, api } = useAuth();
   const isAdmin = user.role === 'ADMIN';
   const isMess = user.role === 'MESS_MANAGER';
@@ -119,8 +119,8 @@ export default function WastagePage() {
   const mergedRowErrors = { ...action.rowErrors, ...localRowErrors };
   const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
 
-  return (
-    <PageFrame title="Record wastage">
+  const content = (
+    <>
       <Notice>{notice}</Notice>
       <form onSubmit={submit}>
         <div className="form-grid">
@@ -179,6 +179,8 @@ export default function WastagePage() {
           Save wastage
         </button>
       </form>
-    </PageFrame>
+    </>
   );
+
+  return embedded ? content : <PageFrame title="Record wastage">{content}</PageFrame>;
 }

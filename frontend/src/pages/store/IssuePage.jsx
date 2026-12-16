@@ -13,7 +13,7 @@ function blankRow(key) {
   return { key, item: '', quantity: '' };
 }
 
-export default function IssuePage() {
+export default function IssuePage({ embedded = false } = {}) {
   const { user, api } = useAuth();
   const messesState = useApiGet('/api/messes/?is_active=true');
   const itemsState = useApiGet('/api/items/?is_active=true');
@@ -105,8 +105,8 @@ export default function IssuePage() {
   const mergedRowErrors = { ...action.rowErrors, ...localRowErrors };
   const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
 
-  return (
-    <PageFrame title="Issue to a mess">
+  const content = (
+    <>
       <Notice>{notice}</Notice>
       <form onSubmit={submit}>
         <div className="form-grid">
@@ -161,6 +161,8 @@ export default function IssuePage() {
           Save issue
         </button>
       </form>
-    </PageFrame>
+    </>
   );
+
+  return embedded ? content : <PageFrame title="Issue to a mess">{content}</PageFrame>;
 }

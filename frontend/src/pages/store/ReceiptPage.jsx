@@ -14,7 +14,7 @@ function blankRow(key) {
   return { key, item: '', quantity: '' };
 }
 
-export default function ReceiptPage() {
+export default function ReceiptPage({ embedded = false } = {}) {
   const { user, api } = useAuth();
   const vendorsState = useApiGet('/api/vendors/?is_active=true');
   const itemsState = useApiGet('/api/items/?is_active=true');
@@ -167,8 +167,8 @@ export default function ReceiptPage() {
     'note',
   ]);
 
-  return (
-    <PageFrame title="Record receipt">
+  const content = (
+    <>
       <Notice>{notice}</Notice>
       <form onSubmit={submit}>
         <div className="form-grid">
@@ -306,6 +306,8 @@ export default function ReceiptPage() {
           </button>
         </form>
       </ConfirmDialog>
-    </PageFrame>
+    </>
   );
+
+  return embedded ? content : <PageFrame title="Record receipt">{content}</PageFrame>;
 }

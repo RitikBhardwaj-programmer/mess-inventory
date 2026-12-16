@@ -1,9 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ROLES, useAuth } from './auth/AuthContext.jsx';
 import RequireAuth from './auth/RequireAuth.jsx';
+import AdminEntriesPage from './pages/admin/AdminEntriesPage.jsx';
 import AdminHome from './pages/admin/AdminHome.jsx';
 import CategoriesPage from './pages/admin/CategoriesPage.jsx';
+import DisputesPage from './pages/admin/DisputesPage.jsx';
 import MessesPage from './pages/admin/MessesPage.jsx';
+import ReportsPage from './pages/admin/ReportsPage.jsx';
 import UsersPage from './pages/admin/UsersPage.jsx';
 import VendorsPage from './pages/admin/VendorsPage.jsx';
 import ChangePasswordPage from './pages/auth/ChangePasswordPage.jsx';
@@ -26,6 +29,11 @@ import StoreReturnsPage from './pages/store/StoreReturnsPage.jsx';
 // [path, page, the only role that may open it]
 const ROLE_PAGES = [
   [ROLES.ADMIN.home, AdminHome, 'ADMIN'],
+  ['/admin/disputes', DisputesPage, 'ADMIN'],
+  ['/admin/entries/new', AdminEntriesPage, 'ADMIN'],
+  ['/admin/history', HistoryPage, 'ADMIN'],
+  ['/admin/history/:id', MovementDetailPage, 'ADMIN'],
+  ['/admin/reports/:report', ReportsPage, 'ADMIN'],
   ['/admin/items', ItemsPage, 'ADMIN'],
   ['/admin/categories', CategoriesPage, 'ADMIN'],
   ['/admin/units', UnitsPage, 'ADMIN'],
@@ -80,6 +88,14 @@ export default function App() {
           }
         />
       ))}
+      <Route
+        path="/admin/reports"
+        element={
+          <RequireAuth role="ADMIN">
+            <Navigate to="/admin/reports/issues" replace />
+          </RequireAuth>
+        }
+      />
       {/* "/" and unknown addresses */}
       <Route
         path="*"
