@@ -14,9 +14,9 @@ Last updated: 2026-12-16 (stage 6: all frontend screens).
   catalog checks that stage 3 left open (merged from `feature/ledger`).
 - Stage 5, on `main`: Admin dashboard API, five report endpoints with CSV, Excel and PDF
   exports, and `manage.py seed_demo` (merged from `feature/reports`, after Codex review fix).
-- Stage 6, on `feature/frontend` (6a–6d): shared API/date/quantity/error helpers, navigation,
-  Admin master data and users, Store Manager screens, Mess Manager screens, Admin dashboard,
-  disputes, entries, and reports with authenticated file downloads.
+- Stage 6, on `main`: shared API/date/quantity/error helpers, navigation, Admin master data
+  and users, Store Manager screens, Mess Manager screens, Admin dashboard, disputes, entries,
+  and reports with authenticated file downloads (merged from `feature/frontend`).
 
 ## Stock API (stage 4)
 All paths start with `/api/stock/`. A = Admin, S = Store Manager, M = Mess Manager. A wrong role
@@ -82,10 +82,15 @@ All paths start with `/api/reports/` and require `ADMIN` (other roles get 403; a
 
 ## Stage 6 verification (2026-12-16)
 Passed: frontend ESLint + Prettier (`npm run lint`), 53 Vitest unit/component tests (`npm run test`),
-and production Vite build (`npm run build`). Backend did not change in stage 6.
+production Vite build (`npm run build`), and full browser walkthrough on `http://localhost:5173`
+with seeded demo data (Store Manager unit + inline New item receipt + issue, Mess Manager 1
+accept/dispute/375 px mobile consumption/correction with zero overflow, Mess Manager 2 AC6 404
+on Mess 1 entry, Admin dashboard/resolve-loss/all 5 reports + CSV/Excel/PDF downloads, AC10 role
+redirects, zero console errors). Backend did not change in stage 6.
 
-**Not verified:** live browser walkthrough at desktop and 375 px against a seeded local server,
-and CI (no GitHub repository yet).
+Acceptance criteria: AC1, AC5, AC6, AC10 and AC11 are verified in the browser.
+
+**Not verified:** CI (no GitHub repository yet) and Render demo deployment (stage 7).
 
 ## Stage 5 verification (2026-12-16)
 Passed: 579 backend tests (99% coverage), `ruff check .`, `ruff format --check .`, and
@@ -241,6 +246,5 @@ outside `cp1252` are replaced with `?` in PDF exports (CSV and Excel preserve fu
   `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
 
 ## Next step
-Run the browser walkthrough and independent review on `feature/frontend`, merge into `main`, then
-start stage 7 (GitHub, CI and Render demo hosting) once user decisions (`gunicorn`, Neon, private
-GitHub repo) are confirmed. [continue-v1.md](continue-v1.md) says how.
+Start stage 7 (GitHub, CI and Render demo hosting) on `feature/demo-deploy` once user decisions
+(`gunicorn`, Neon, private GitHub repo) are confirmed. [stage-7-hosting.md](stage-7-hosting.md) says how.
