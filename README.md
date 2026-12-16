@@ -7,9 +7,9 @@ Django + DRF + PostgreSQL + React (Vite).
 - Plan: [docs/plans/mess-inventory-plan.md](docs/plans/mess-inventory-plan.md)
 - Progress: [docs/plans/mess-inventory-state.md](docs/plans/mess-inventory-state.md)
 
-This is stage 3 of 7: login, the three roles, and the APIs for users, units, categories, items,
-messes and vendors. There are no stock
-features yet, and the Admin has no user management screens until stage 6.
+This is stage 4 of 7: login, the three roles, and the APIs for users, units, categories, items,
+messes, vendors and stock. There are no reports yet (stage 5), and the stock and user management
+screens come in stage 6.
 
 ## Requirements
 
@@ -85,6 +85,15 @@ temporary password once. The user must replace it before they can do anything el
 Users are never deleted. To replace a manager, deactivate the old account, then create or
 reactivate the new one. Five wrong passwords for one email from one address block the login for
 15 minutes.
+
+## Stock
+
+Every change of stock is a row in a ledger (`stock_stockmovement`). Balances are computed from the
+rows and never stored. Rows cannot be edited or deleted: the API has no endpoint for it and a
+database trigger refuses it. The one exception is the status of an issue or a return. A correction
+adds a reversal and a new row. Write the ledger only through `backend/stock/services.py`. The
+endpoints and their roles are in
+[docs/plans/mess-inventory-state.md](docs/plans/mess-inventory-state.md).
 
 ## Checks
 

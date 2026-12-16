@@ -1,15 +1,65 @@
 # Mess Inventory: state
 
-Last updated: 2026-12-15 (stage 3).
+Last updated: 2026-12-16 (stage 4).
 
 ## Done
 - Stage 1, on `main`: spec, plan, Django skeleton with split settings, `/api/health/`, Postgres
   compose file, Vite + React, CI workflow, README.
-- Stage 2, on `feature/accounts` (not merged): roles, sessions, login limit, user management API,
+- Stage 2, on `main`: roles, sessions, login limit, user management API,
   login and change password pages, one placeholder home page per role.
-- Stage 3, on `feature/catalog` (cut from `feature/accounts`, not merged): API for units,
+- Stage 3, on `main`: API for units,
   categories, items, messes and vendors, default units and categories, audit log
   (`CatalogEvent`). Antigravity wrote the code; Claude tested, reviewed and corrected it.
+- Stage 4, on `feature/ledger` (not merged): the stock ledger, its service and API, and the two
+  catalog checks that stage 3 left open.
+
+## Stock API (stage 4)
+All paths start with `/api/stock/`. A = Admin, S = Store Manager, M = Mess Manager. A wrong role
+gets 403; a row or mess that the user cannot see gives 404.
+
+| Method and path | Roles | Body, besides the common fields |
+| --- | --- | --- |
+| POST `receipts/` | S, A | `vendor`, `invoice_no`, rows |
+| POST `issues/` | S, A | `mess`, rows |
+| POST `returns/` | M, A | `mess` (A must send it), rows |
+| POST `consumption/` | M, A | `mess` (A must send it), rows |
+| POST `wastage/` | S (store), M (own mess), A | `mess` (A must send it, null = store), rows with `reason` |
+| POST `adjustments/` | S (store), A | as wastage, rows also with `direction` (`INCREASE`, `DECREASE`) |
+| POST `issues/<id>/accept/` | M | `note` optional |
+| POST `issues/<id>/dispute/` | M | `note` |
+| POST `issues/<id>/cancel/` (pending) | S, A | `note` optional |
+| POST `issues/<id>/resolve-cancel/`, `resolve-confirm/` | A | `note` |
+| POST `issues/<id>/resolve-loss/` | A | `request_id`, `received_quantity` (0 = nothing arrived), `note` |
+| POST `returns/<id>/accept/` | S | `note` optional |
+| POST `returns/<id>/dispute/` | S | `note` |
+| POST `returns/<id>/cancel/` (pending) | M, A | `note` optional |
+| POST `returns/<id>/resolve-cancel/`, `resolve-confirm/` | A | `note` |
+| GET `movements/` | all | 50 per page; filters `type`, `status` (both repeatable), `item`, `category`, `mess`, `vendor`, `date_from`, `date_to` |
+| GET `movements/<id>/` | all | |
+| POST `movements/<id>/correct/` | by row, see Decisions | `request_id`, `reason`, `note`, `replacement` (changed fields, or null to only reverse) |
+| GET `balances/store/` | S, A | filters `in_stock=true`, `category` |
+| GET `balances/messes/<id>/` | M (own), A | as above |
+
+- Common fields of a new entry: `request_id` (a UUID that the client makes once per form), `date`,
+  `note`, `rows` (1 to 200 of `{"item", "quantity"}`).
+- New entries, `resolve-loss` and `correct` answer 201 with `{"movements": [...]}`. The same
+  `request_id` with the same content answers 200 with the first rows. With other content it is 400.
+- An error in a row is `{"rows": {"<index>": {"<field>": ["..."]}}}`.
+- For the reports, use `stock.services.effect_on(location)`: it is the one definition of what a
+  row does to a balance. `balances(location)` gives all items at once.
+
+## Stage 4 verification (2026-12-16)
+Passed: 485 backend tests (99% coverage), ruff, no missing migrations, and the migration of the
+local database. 21 deliberate breakages of the stock and catalog code (locks, balance rules, date
+rules, access rules) each made a test fail. The frontend did not change, so its tests were not run
+again.
+
+Acceptance criteria, for the API: AC2, AC3, AC4, AC5, AC8 and AC11 are met. AC6 and AC10 are met for
+every stock endpoint; stage 5 must hold them for the reports, and stage 6 for the screens. AC1 still
+needs the receipt form (stage 6). AC7 and AC9 belong to stage 5.
+
+**Not verified:** the API from a browser (no screens yet), speed with a large ledger, and CI (no
+GitHub repository yet). The independent review of stages 2 to 4 is still to come.
 
 ## Stage 3 verification (2026-12-15)
 Passed: 263 backend tests (99% coverage), ruff, no missing migrations, and the upgrade of the local
@@ -39,9 +89,7 @@ Note: `runserver` exits when the database does not answer, so start the database
   tested on users. Stages 3 to 5 must use it for mess data.
 
 ## In progress
-Stage 4 (stock ledger, backend) on `feature/ledger`. The model, triggers, service, API and the two
-catalog checks exist. Tests exist for AC2 to AC4. Still to do: tests for AC5, AC6, AC8, AC10, AC11,
-constraints, concurrency and the invariant; then README, this file, full checks.
+Nothing.
 
 ## Decisions
 - Ports: Django 8800, Vite 5173, Postgres 55440.
@@ -68,6 +116,23 @@ constraints, concurrency and the invariant; then README, this file, full checks.
 - A Mess Manager cannot be activated while their mess is inactive.
 - `manage.py makemigrations` fails while a hand-written migration depends on one that does not
   exist yet. Generate the schema migration first, then write the data migration.
+- Stage 4, the ledger:
+  - A database trigger refuses every change of a movement except the allowed status steps. Tests
+    and `seed_demo` can empty the table only with TRUNCATE (`manage.py flush`).
+  - Every stock write locks in this order: request UUID, mess or vendor, items by id, movement,
+    units by id. New code must keep it.
+  - The Admin can make every kind of entry, because only the Admin can enter an old date (AC11).
+    Accept and dispute belong to the receiving manager only.
+  - Correct: the Store Manager corrects store receipts, wastage and adjustments; a Mess Manager
+    their own consumption and wastage; the Admin everything. Only the Admin corrects an accepted
+    issue or return (both sides confirmed it) and the rows of a resolved dispute.
+  - Correct checks the balance after both rows, so a receipt of 100 can become 90 when 80 are gone.
+  - A corrected issue or return starts as pending again.
+  - The rows of "Resolve as loss" have the date of the disputed issue.
+  - The Store Manager sees the rows that touch the store, not what happens inside a mess.
+  - `invoice_no` is optional, because a vendor may give no bill.
+  - "One consumption row per mess, item and date" is checked under the item lock. A constraint
+    cannot express it, because whether a row is reversed is in another row.
 
 ## Known limit
 Each refresh replaces the cookie and ends the old refresh token. If two tabs refresh at the same
@@ -75,12 +140,10 @@ moment (for example when the browser restores its tabs), one can fail and the us
 again. College Helpdesk has the same limit.
 
 ## Left for later stages
-- Stage 4: an item's unit cannot change after its first movement, and a unit's `allows_decimal`
-  cannot go from yes to no while decimal quantities exist. Neither check exists yet.
 - Stage 7: SPA catch-all, serving `frontend/dist`, `render.yaml`, a WSGI server (`gunicorn` is not
   in the approved dependency list, so it needs approval). Set `NUM_PROXIES` on Render from a
   real request with a known address, not by assumption: the College Helpdesk demo saw 3 entries in
   `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
 
 ## Next step
-Merge `feature/accounts` and `feature/catalog`, then stage 4 (stock ledger).
+Independent review of stages 2 to 4, then merge `feature/ledger`, then stage 5 (reports).
