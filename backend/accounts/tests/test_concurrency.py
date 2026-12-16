@@ -9,7 +9,18 @@ from rest_framework.test import APIClient
 
 from accounts import services
 from accounts.models import User
-from accounts.tests.helpers import DOMAIN, USERS, bearer, login, make_user
+from accounts.tests.helpers import (
+    DOMAIN,
+    USERS,
+    bearer,
+    client_for,
+    codes,
+    login,
+    make_mess,
+    make_user,
+)
+from catalog import services as catalog_services
+from catalog.tests.helpers import MESSES
 
 # Real commits: the threads must see each other's rows.
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -104,6 +115,96 @@ def test_two_admins_cannot_deactivate_each_other_at_once():
         )
 
         assert User.objects.filter(is_active=True).count() == 1
+
+
+def test_the_second_admin_to_leave_waits_and_is_refused(overlap):
+    first, second = make_user("admin1"), make_user("admin2")
+
+    results = overlap(
+        services,
+        "lock_user",
+        lambda: services.set_active(first.pk, False),
+        lambda: services.set_active(second.pk, False),
+    )
+
+    assert isinstance(results[0], User), results
+    assert isinstance(results[1], services.ValidationError), results
+    assert list(User.objects.filter(is_active=True)) == [second]
+
+
+# --- A Mess Manager gets a mess while another Admin edits that mess ---
+#
+# The edit holds the mess and needs the row of its Admin for the audit event at commit. The other
+# request holds the rows of the Admins and needs the mess.
+
+
+@pytest.fixture
+def edit_mess_b(mess_b):
+    client = client_for(make_user("admin1"))
+    return lambda **fields: client.patch(f"{MESSES}{mess_b.pk}/", fields, format="json")
+
+
+def _activate(client, mess):
+    manager = make_user("mess.b", role=User.Role.MESS_MANAGER, mess=mess, is_active=False)
+    return lambda: client.post(f"{USERS}{manager.pk}/activate/")
+
+
+def _create(client, mess):
+    body = {"email": f"mess.b@{DOMAIN}", "first_name": "New", "role": "MESS_MANAGER"}
+    return lambda: client.post(USERS, {**body, "mess": mess.pk}, format="json")
+
+
+def _move(client, mess):
+    manager = make_user("mess.a", role=User.Role.MESS_MANAGER, mess=make_mess("Mess A"))
+    return lambda: client.patch(f"{USERS}{manager.pk}/", {"mess": mess.pk}, format="json")
+
+
+@pytest.fixture(params=[_activate, _create, _move])
+def give_mess_b_a_manager(request, mess_b):
+    """(the request, its status code when it succeeds)"""
+    call = request.param(client_for(make_user("admin2")), mess_b)
+    return call, 201 if request.param is _create else 200
+
+
+def active_managers(mess):
+    return User.objects.filter(mess=mess, is_active=True).count()
+
+
+def test_a_manager_gets_a_mess_that_is_edited_at_the_same_moment(
+    overlap, edit_mess_b, give_mess_b_a_manager, mess_b
+):
+    call, success = give_mess_b_a_manager
+
+    results = overlap(
+        catalog_services, "record_event", lambda: edit_mess_b(hostel_name="New Hostel"), call
+    )
+
+    assert codes(results) == [200, success]
+    assert active_managers(mess_b) == 1
+
+
+def test_a_manager_cannot_get_a_mess_that_is_switched_off_at_the_same_moment(
+    overlap, edit_mess_b, give_mess_b_a_manager, mess_b
+):
+    call, _ = give_mess_b_a_manager
+
+    results = overlap(catalog_services, "record_event", lambda: edit_mess_b(is_active=False), call)
+
+    assert codes(results) == [200, 400]
+    assert results[1].json() == {"mess": [services.INACTIVE_MESS]}
+    assert active_managers(mess_b) == 0
+
+
+def test_a_mess_that_gets_a_manager_at_the_same_moment_cannot_be_switched_off(
+    overlap, edit_mess_b, give_mess_b_a_manager, mess_b
+):
+    call, success = give_mess_b_a_manager
+
+    results = overlap(services, "require_active_mess", call, lambda: edit_mess_b(is_active=False))
+
+    assert codes(results) == [success, 400]
+    mess_b.refresh_from_db()
+    assert (mess_b.is_active, active_managers(mess_b)) == (True, 1)
 
 
 def test_parallel_guesses_cannot_pass_the_login_limit():

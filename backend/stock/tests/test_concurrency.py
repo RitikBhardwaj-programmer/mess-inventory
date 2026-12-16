@@ -1,15 +1,12 @@
 """Two stock writes at the same moment, each on its own database connection.
 
-Two parallel requests can also pass a test because one simply ends first. So `overlap()` keeps
-the first transaction open until PostgreSQL reports that the second one waits for its lock.
+The fixture `overlap` is in backend/conftest.py.
 """
 
-import time
-from threading import Event, Thread, get_ident
-
 import pytest
-from django.db import connection
 
+from accounts.models import User
+from accounts.tests.helpers import USERS, client_for, codes, make_user
 from accounts.tests.test_concurrency import at_once
 from catalog import services as catalog_services
 from catalog.models import Item, Unit
@@ -21,7 +18,6 @@ from stock.tests.helpers import (
     MOVEMENTS,
     RECEIPTS,
     STOCK,
-    client_for,
     correction,
     entry,
     post,
@@ -29,68 +25,6 @@ from stock.tests.helpers import (
 
 # Real commits: the threads must see each other's rows.
 pytestmark = pytest.mark.django_db(transaction=True)
-
-
-def _somebody_waits_for_a_lock():
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-            if cursor.fetchone()[0]:
-                return True
-        time.sleep(0.02)
-    return False
-
-
-@pytest.fixture
-def overlap(monkeypatch):
-    """overlap(module, name, first, second) runs both calls and returns their results.
-
-    `first` stops inside its transaction, right after it called `module.name`. Then `second`
-    starts. `first` goes on when `second` waits for a lock, so `second` decides on the old data
-    if the lock is missing or in the wrong place.
-    """
-
-    def run(module, name, first, second):
-        inside, waited, owner = Event(), [], []
-        real = getattr(module, name)
-
-        def pause(*args, **kwargs):
-            result = real(*args, **kwargs)
-            if get_ident() in owner and not inside.is_set():
-                inside.set()
-                waited.append(_somebody_waits_for_a_lock())
-            return result
-
-        monkeypatch.setattr(module, name, pause)
-        results = [None, None]
-
-        def call(index, function):
-            try:
-                if index == 0:
-                    owner.append(get_ident())
-                else:
-                    assert inside.wait(timeout=10), "The first call never reached the pause."
-                results[index] = function()
-            except Exception as exc:  # noqa: BLE001 - shown by the assertion in the test.
-                results[index] = exc
-            finally:
-                connection.close()
-
-        threads = [Thread(target=call, args=item) for item in enumerate((first, second))]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join(timeout=30)
-        assert waited == [True], (waited, results)
-        return results
-
-    return run
-
-
-def codes(results):
-    assert all(hasattr(result, "status_code") for result in results), results
-    return [result.status_code for result in results]
 
 
 def test_ac3_two_issues_of_the_last_stock(
@@ -341,6 +275,60 @@ def test_saves_with_the_items_in_another_order_do_not_deadlock(
         assert codes(results) == [201] * 4
 
     assert store_stock() == {"Rice": 4 * rounds, "Dal": 4 * rounds, "Eggs": 4 * rounds}
+
+
+def test_an_admin_issues_to_a_mess_while_its_manager_is_activated(
+    overlap, receive, admin, mess_b, rice
+):
+    """The issue holds the mess and needs the row of its Admin at commit; the activation holds
+    the rows of the Admins and needs the mess."""
+    receive({rice: 10})
+    manager = make_user("mess.b", role=User.Role.MESS_MANAGER, mess=mess_b, is_active=False)
+    second_admin = client_for(make_user("admin2"))
+
+    results = overlap(
+        services,
+        "_lock_items",
+        lambda: post(admin, ISSUES, entry({rice: 1}, mess=mess_b.pk)),
+        lambda: post(second_admin, f"{USERS}{manager.pk}/activate/"),
+    )
+
+    assert codes(results) == [201, 200]
+
+
+# --- A mess or a vendor is switched off at the same moment ---
+
+
+def test_an_issue_waits_for_a_mess_that_is_switched_off_and_is_refused(
+    overlap, receive, store, admin, mess_b, rice, store_stock
+):
+    receive({rice: 10})
+
+    results = overlap(
+        catalog_services,
+        "record_event",
+        lambda: admin.patch(f"/api/messes/{mess_b.pk}/", {"is_active": False}, format="json"),
+        lambda: post(store, ISSUES, entry({rice: 1}, mess=mess_b.pk)),
+    )
+
+    assert codes(results) == [200, 400]
+    assert results[1].json() == {"mess": ["This mess is inactive."]}
+    assert store_stock() == {"Rice": 10}
+
+
+def test_a_receipt_waits_for_a_vendor_that_is_switched_off_and_is_refused(
+    overlap, store, admin, vendor, rice, store_stock
+):
+    results = overlap(
+        catalog_services,
+        "record_event",
+        lambda: admin.patch(f"/api/vendors/{vendor.pk}/", {"is_active": False}, format="json"),
+        lambda: post(store, RECEIPTS, entry({rice: 1}, vendor=vendor.pk)),
+    )
+
+    assert codes(results) == [200, 400]
+    assert results[1].json() == {"vendor": ["This vendor is inactive."]}
+    assert store_stock() == {}
 
 
 # --- The two catalog rules against a movement that is saved at the same moment ---

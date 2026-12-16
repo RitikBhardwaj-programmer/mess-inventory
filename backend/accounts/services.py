@@ -1,4 +1,12 @@
-"""Changes to user accounts. Each one runs in a transaction with the needed rows locked."""
+"""Changes to user accounts. Each one runs in a transaction with the needed rows locked.
+
+Lock order: users (active Admins by id, then the changed user), then the mess. The order for stock
+is in stock/services.py; stock writes lock no user.
+
+Both locks are `no_key`. Almost every write stores who did it, and the foreign key check of that
+row needs a key lock on the user at commit. A full lock on the Admins would block that check, and
+with a lock on the mess in the other transaction the two would deadlock.
+"""
 
 import secrets
 from contextlib import contextmanager
@@ -57,9 +65,18 @@ def lock_user(pk):
     All active Admins are locked first, always in the same order. So two requests that remove
     an Admin each run one after the other, and the second one sees the result of the first.
     """
-    admins = User.objects.select_for_update().filter(role=User.Role.ADMIN, is_active=True)
-    list(admins.order_by("pk"))
-    return get_object_or_404(User.objects.select_for_update(), pk=pk)
+    users = User.objects.select_for_update(no_key=True)
+    list(users.filter(role=User.Role.ADMIN, is_active=True).order_by("pk"))
+    return get_object_or_404(users, pk=pk)
+
+
+def require_active_mess(mess):
+    """Lock the mess that a Mess Manager gets, so that nobody switches it off meanwhile, and
+    refuse it if it is inactive. None is allowed: the other roles have no mess."""
+    if mess is None:
+        return
+    if not Mess.objects.select_for_update(no_key=True).get(pk=mess.pk).is_active:
+        raise ValidationError({"mess": [INACTIVE_MESS]})
 
 
 def is_last_active_admin(user):
@@ -82,6 +99,7 @@ def create_user(data):
     """Returns the new user and the temporary password, which is stored only as a hash."""
     password = make_temporary_password()
     with constraint_errors(), transaction.atomic():
+        require_active_mess(data.get("mess"))
         user = User.objects.create_user(password=password, must_change_password=True, **data)
     return user, password
 
@@ -99,10 +117,8 @@ def set_active(pk, active):
         user = lock_user(pk)
         if not active and is_last_active_admin(user):
             raise ValidationError({"detail": LAST_ADMIN})
-        if active and user.mess_id is not None:
-            # Locked, so the mess cannot be switched off in the same moment.
-            if not Mess.objects.select_for_update().get(pk=user.mess_id).is_active:
-                raise ValidationError({"mess": [INACTIVE_MESS]})
+        if active:
+            require_active_mess(user.mess)
         if user.is_active != active:
             user.is_active = active
             # Also raised here: otherwise a token from before a deactivation would work again

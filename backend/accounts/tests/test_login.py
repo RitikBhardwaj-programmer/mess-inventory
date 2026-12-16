@@ -80,9 +80,7 @@ def test_login_refuses_a_lookalike_of_the_email(api, store_manager, lookalike):
 
 
 def test_a_refused_email_does_not_show_whether_the_account_exists(api, store_manager):
-    answers = [
-        login(api, email) for email in ("ſtore@nitsri.ac.in", "nobodyſ@nitsri.ac.in")
-    ]
+    answers = [login(api, email) for email in ("ſtore@nitsri.ac.in", "nobodyſ@nitsri.ac.in")]
 
     assert [answer.status_code for answer in answers] == [400, 400]
     assert answers[0].json() == answers[1].json() == login(api, "not an email").json()

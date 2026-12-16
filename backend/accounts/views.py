@@ -210,6 +210,7 @@ class UserDetailView(generics.RetrieveAPIView):
             user = services.lock_user(pk)
             serializer = AdminEditUserSerializer(user, data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
+            services.require_active_mess(serializer.validated_data.get("mess"))
             user = serializer.save()
         return Response(UserSerializer(user).data)
 

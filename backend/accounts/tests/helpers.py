@@ -1,3 +1,5 @@
+from rest_framework.test import APIClient
+
 from accounts.models import User
 from catalog.models import Mess
 
@@ -44,8 +46,20 @@ def bearer(api, user, password=PASSWORD):
     return response
 
 
+def client_for(user):
+    client = APIClient()
+    bearer(client, user)
+    return client
+
+
 def refresh(api):
     return api.post(REFRESH, format="json", **CSRF)
+
+
+def codes(results):
+    """The status codes of parallel requests; shows an exception instead of hiding it."""
+    assert all(hasattr(result, "status_code") for result in results), results
+    return [result.status_code for result in results]
 
 
 def change_password(api, current=PASSWORD, new=NEW_PASSWORD):

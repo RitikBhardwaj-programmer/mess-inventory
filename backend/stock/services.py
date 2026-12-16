@@ -1,7 +1,9 @@
 """The stock service: all balance maths, and the only code that writes the ledger.
 
 Every write runs in one transaction and locks in this order, so that two writes cannot deadlock:
-request UUID, mess or vendor, items (by id), movement, units (by id). The item lock is what makes
+request UUID, mess or vendor, items (by id), movement, units (by id). Changes to user accounts
+lock users before the mess (accounts/services.py); a stock write locks no user, but its foreign
+key check needs a key lock on its own user at commit. The item lock is what makes
 the stock check safe: two writes for one item run one after the other, and the second one sees
 the balance that the first one left.
 """

@@ -6,7 +6,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from accounts.tests.helpers import make_user
+from accounts.tests.helpers import client_for, make_user
 from stock.models import StockMovement
 from stock.tests.helpers import (
     ADJUSTMENTS,
@@ -18,7 +18,6 @@ from stock.tests.helpers import (
     STOCK,
     STORE_BALANCE,
     WASTAGE,
-    client_for,
     days_ago,
     entry,
     mess_balance_url,

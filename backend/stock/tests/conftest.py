@@ -6,14 +6,13 @@ Balances are read through the Admin's client, so the tests check what a user see
 import pytest
 
 from accounts.models import User
-from accounts.tests.helpers import make_user
+from accounts.tests.helpers import client_for, make_user
 from catalog.tests.helpers import ensure_unit, make_item, make_vendor
 from stock.tests.helpers import (
     ISSUES,
     RECEIPTS,
     STOCK,
     STORE_BALANCE,
-    client_for,
     in_stock,
     mess_balance_url,
     post,

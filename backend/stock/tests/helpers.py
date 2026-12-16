@@ -5,9 +5,6 @@ from decimal import Decimal
 from uuid import uuid4
 
 from django.utils import timezone
-from rest_framework.test import APIClient
-
-from accounts.tests.helpers import bearer
 
 STOCK = "/api/stock/"
 RECEIPTS = f"{STOCK}receipts/"
@@ -26,12 +23,6 @@ def mess_balance_url(mess):
 
 def days_ago(days):
     return (timezone.localdate() - timedelta(days=days)).isoformat()
-
-
-def client_for(user):
-    client = APIClient()
-    bearer(client, user)
-    return client
 
 
 def entry(rows, **fields):
