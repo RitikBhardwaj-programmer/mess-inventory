@@ -10,7 +10,9 @@ import ChangePasswordPage from './pages/auth/ChangePasswordPage.jsx';
 import LoginPage from './pages/auth/LoginPage.jsx';
 import ItemsPage from './pages/catalog/ItemsPage.jsx';
 import UnitsPage from './pages/catalog/UnitsPage.jsx';
+import ConsumptionPage from './pages/mess/ConsumptionPage.jsx';
 import MessHome from './pages/mess/MessHome.jsx';
+import MessReturnPage from './pages/mess/MessReturnPage.jsx';
 import AdjustmentPage from './pages/stock/AdjustmentPage.jsx';
 import HistoryPage from './pages/stock/HistoryPage.jsx';
 import MovementDetailPage from './pages/stock/MovementDetailPage.jsx';
@@ -42,6 +44,12 @@ const ROLE_PAGES = [
   ['/store/items', ItemsPage, 'STORE_MANAGER'],
   ['/store/units', UnitsPage, 'STORE_MANAGER'],
   [ROLES.MESS_MANAGER.home, MessHome, 'MESS_MANAGER'],
+  ['/mess/consumption', ConsumptionPage, 'MESS_MANAGER'],
+  ['/mess/returns/new', MessReturnPage, 'MESS_MANAGER'],
+  ['/mess/wastage/new', WastagePage, 'MESS_MANAGER'],
+  ['/mess/stock', StockBalancesPage, 'MESS_MANAGER'],
+  ['/mess/history', HistoryPage, 'MESS_MANAGER'],
+  ['/mess/history/:id', MovementDetailPage, 'MESS_MANAGER'],
 ];
 
 function OwnHome() {
