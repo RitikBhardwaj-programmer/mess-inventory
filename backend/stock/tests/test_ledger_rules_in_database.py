@@ -145,6 +145,64 @@ def test_an_issue_starts_as_pending(add, mess_a):
         assert "starts as pending" in refused(add, type=type_, mess=mess_a, status="ACCEPTED")
 
 
+@pytest.fixture
+def new_request(store_manager):
+    return lambda: StockRequest.objects.create(
+        request_id=uuid4(), action="TEST", payload={}, created_by=store_manager
+    )
+
+
+@pytest.fixture
+def add_reversed(add, new_request, mess_a):
+    """add_reversed("ISSUE") adds an accepted issue and its reversal. Returns the request of the
+    reversal, to which a correction adds the replacement."""
+
+    def create(type_):
+        row = add(type=type_, mess=mess_a, status="PENDING")
+        StockMovement.objects.filter(pk=row.pk).update(status="ACCEPTED")
+        request = new_request()
+        add(request=request, type="REVERSAL", reverses=row, mess=mess_a, reason="mistake")
+        return request
+
+    return create
+
+
+@pytest.mark.parametrize("type_", ["ISSUE", "RETURN"])
+def test_the_replacement_of_an_accepted_row_can_start_as_accepted_once(
+    add, add_reversed, new_request, mess_a, type_
+):
+    request = add_reversed(type_)
+    row = {"type": type_, "mess": mess_a, "status": "ACCEPTED", "quantity": 9}
+
+    # The matching reversal exists, but it belongs to another request.
+    assert "starts as pending" in refused(add, request=new_request(), **row)
+    add(request=request, **{**row, "date": date(2026, 12, 2)})
+    assert "starts as pending" in refused(add, request=request, **row)
+
+
+@pytest.mark.parametrize("wrong", ["item", "mess", "type", "status"])
+def test_an_accepted_replacement_must_match_the_reversed_row(
+    add, add_reversed, mess_a, mess_b, dal, wrong
+):
+    row = {"type": "ISSUE", "mess": mess_a, "status": "ACCEPTED"}
+    value = {"item": dal, "mess": mess_b, "type": "RETURN", "status": "DISPUTED"}[wrong]
+
+    assert "starts as pending" in refused(
+        add, request=add_reversed("ISSUE"), **{**row, wrong: value}
+    )
+
+
+def test_the_reversal_of_another_kind_of_row_allows_nothing(add, new_request, mess_a):
+    eaten = add(type="CONSUME", mess=mess_a)
+    request = new_request()
+    add(request=request, type="REVERSAL", reverses=eaten, mess=mess_a, reason="mistake")
+
+    for type_ in ("ISSUE", "RETURN"):
+        assert "starts as pending" in refused(
+            add, request=request, type=type_, mess=mess_a, status="ACCEPTED"
+        )
+
+
 def test_a_reversal_must_match_its_row(add, vendor, dal, mess_a):
     receipt = add(type="RECEIPT", vendor=vendor)
     reversal = {"type": "REVERSAL", "reverses": receipt, "reason": "mistake"}

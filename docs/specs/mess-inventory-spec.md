@@ -49,8 +49,9 @@ There is exactly one active Store Manager. Each mess has exactly one active Mess
 ### Stock rules
 - **Store stock** = RECEIPT − ISSUE (not cancelled) + RETURN (accepted) − store WASTE ± store ADJUST.
 - **Mess stock** = ISSUE (accepted) − RETURN (not cancelled) − CONSUME − mess WASTE ± mess ADJUST.
-- An issue leaves the store when it is created. It enters the mess only when the Mess Manager accepts it.
+- An issue leaves the store when it is created. It enters the mess only when the Mess Manager accepts it (or by the Admin: a resolved dispute, or the correction below).
 - A correction is a `REVERSAL` row plus a new row. The UI shows this as one "Correct" action.
+- Only the Admin corrects an accepted issue or return. If the item and the mess stay the same, the new row is accepted at once, so a wrong quantity or date can be corrected after the stock is partly used. The history shows that the Admin's correction accepted it, when and why. If the item or the mess changes, the new row starts as pending and the receiver must accept it. No correction can make a balance negative.
 
 ## 6. Main flows
 1. **Receipt:** Store Manager picks vendor, date and invoice number, then adds item rows with quantities. One save creates one `RECEIPT` row per item.

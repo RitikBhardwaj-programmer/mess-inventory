@@ -512,12 +512,17 @@ def _replacement(target, changes, note):
         "invoice_no": target.invoice_no,
         "reason": target.reason,
         "note": note,
-        # A corrected handover needs a new confirmation from the other side.
-        "status": Status.PENDING if target.type in HANDOVER_TYPES else "",
         # A corrected loss stays linked to its dispute.
         "disputed_issue": target.disputed_issue if target.type == Type.WASTE else None,
     }
-    return StockMovement(**{**fields, **changes})
+    row = StockMovement(**{**fields, **changes})
+    if row.type in HANDOVER_TYPES:
+        # Only the Admin corrects a handover, and only an accepted one. The other side has
+        # confirmed this item at this mess, so a new quantity or date counts at once. Another
+        # item or mess needs a new confirmation.
+        confirmed = (row.item_id, row.mess_id) == (target.item_id, target.mess_id)
+        row.status = Status.ACCEPTED if confirmed else Status.PENDING
+    return row
 
 
 def check_correctable(actor, target, fields):
@@ -603,6 +608,15 @@ def correct(actor, movements, pk, data):
             row.request, row.created_by = request, actor
             row.save(force_insert=True)
             saved.append(row)
+            if row.status == Status.ACCEPTED:
+                # Otherwise the history would look as if the other side accepted this row.
+                MovementEvent.objects.create(
+                    movement=row,
+                    actor=actor,
+                    to_status=Status.ACCEPTED,
+                    note=f"Accepted by the Admin's correction of entry #{target.pk}: "
+                    f"{data['reason']}",
+                )
         _refuse_negative(saved)
 
     return _once(actor, "CORRECT", {**data, "movement": pk}, write)

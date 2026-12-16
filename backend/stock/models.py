@@ -1,8 +1,8 @@
 """The stock ledger. Only `stock/services.py` writes these tables.
 
 Rows are added, never edited or deleted. The one column that changes is the `status` of an issue
-or a return. The constraints below and the trigger of migration 0002 hold this for code that
-skips the service, too.
+or a return. The constraints below and the trigger of migrations 0002 and 0003 hold this for
+code that skips the service, too.
 """
 
 from django.conf import settings
@@ -188,7 +188,8 @@ class MovementEvent(models.Model):
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="movement_events"
     )
-    # Empty for the reissue of "Resolve as loss", which starts as accepted.
+    # Empty for a row that starts as accepted: the reissue of "Resolve as loss", and the Admin's
+    # correction of an accepted issue or return.
     from_status = models.CharField(max_length=10, choices=StockMovement.Status.choices, blank=True)
     to_status = models.CharField(max_length=10, choices=StockMovement.Status.choices)
     note = models.CharField(max_length=500, blank=True)

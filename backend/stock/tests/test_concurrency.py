@@ -183,6 +183,46 @@ def test_ac8_reversal_of_a_receipt_against_an_issue(
     assert store_stock() == {}
 
 
+def test_ac8_a_correction_waits_for_a_consumption_and_is_refused(
+    overlap, stock_mess, admin, mess, rice, store_stock, mess_stock
+):
+    """40 accepted. While 35 are being eaten, the Admin corrects the 40 to 30."""
+    [row] = stock_mess({rice: 40})
+    body = correction(replacement={"quantity": "30"})
+
+    results = overlap(
+        services,
+        "_lock_items",
+        lambda: post(mess, CONSUMPTION, entry({rice: 35})),
+        lambda: post(admin, f"{MOVEMENTS}{row['id']}/correct/", body),
+    )
+
+    assert codes(results) == [201, 400]
+    assert results[1].json() == {"detail": "This would leave Rice in Mess A at -5 kg."}
+    assert (store_stock(), mess_stock()) == ({}, {"Rice": 5})
+
+
+@pytest.mark.parametrize(("eaten", "status", "left"), [(35, 400, 30), (30, 201, 0)])
+def test_ac8_a_consumption_waits_for_a_correction(
+    overlap, stock_mess, admin, mess, rice, store_stock, mess_stock, eaten, status, left
+):
+    """The correction stops between its two rows, when the mess has nothing for a moment."""
+    [row] = stock_mess({rice: 40})
+    body = correction(replacement={"quantity": "30"})
+
+    results = overlap(
+        services,
+        "_add",
+        lambda: post(admin, f"{MOVEMENTS}{row['id']}/correct/", body),
+        lambda: post(mess, CONSUMPTION, entry({rice: eaten})),
+    )
+
+    assert codes(results) == [201, status]
+    if status == 400:
+        assert results[1].json() == {"rows": {"0": {"quantity": ["Only 30 kg in stock."]}}}
+    assert (store_stock(), mess_stock()) == ({"Rice": 10}, {"Rice": left} if left else {})
+
+
 def test_ac5_two_consumption_entries_for_one_date(
     overlap, stock_mess, mess, mess_manager, rice, mess_stock
 ):

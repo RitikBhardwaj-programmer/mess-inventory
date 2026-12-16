@@ -200,29 +200,218 @@ def test_ac8_reversing_an_increase_cannot_go_below_zero(receive, send, store, me
 
 
 def test_ac8_admin_corrects_an_accepted_issue_at_both_locations(
-    receive, stock_mess, admin, mess, rice, store_stock, mess_stock
+    receive, stock_mess, admin, rice, store_stock, mess_stock
 ):
     receive({rice: 10})
     [row] = stock_mess({rice: 40})
 
     _, new = correct(admin, row, {"quantity": "30"})["movements"]
 
-    # The new issue needs the mess's acceptance, as every issue.
-    assert new["status"] == "PENDING"
-    assert (store_stock(), mess_stock()) == ({"Rice": 20}, {})
-    post(mess, f"{STOCK}issues/{new['id']}/accept/", expect=200)
+    assert new["status"] == "ACCEPTED"
     assert (store_stock(), mess_stock()) == ({"Rice": 20}, {"Rice": 30})
 
 
-def test_ac8_admin_moves_an_issue_to_the_right_mess(
-    stock_mess, admin, mess_a, mess_b, rice, store_stock, mess_stock
+# The corrections of 40 kg that has partly been used. `left` is what the sender then has.
+SAME_ITEM_AND_MESS = pytest.mark.parametrize(
+    ("replacement", "left", "right"),
+    [
+        ({"quantity": "39"}, 11, 38),
+        ({"quantity": "45"}, 5, 44),
+        ({"date": days_ago(2)}, 10, 39),
+        ({"date": days_ago(2), "quantity": "39"}, 11, 38),
+    ],
+)
+
+
+@SAME_ITEM_AND_MESS
+def test_ac8_the_admins_correction_of_a_partly_eaten_issue_counts_at_once(
+    receive, stock_mess, admin, mess, rice, store_stock, mess_stock, replacement, left, right
+):
+    receive({rice: 10})
+    [row] = stock_mess({rice: 40})
+    save(mess, CONSUMPTION, {rice: 1})
+
+    _, new = correct(admin, row, replacement)["movements"]
+
+    assert new["status"] == "ACCEPTED"
+    assert new["date"] == replacement.get("date", row["date"])
+    assert (store_stock(), mess_stock()) == ({"Rice": left}, {"Rice": right})
+
+
+@pytest.fixture
+def returned(stock_mess, mess, store, rice):
+    """Mess A got 50 kg, returned 40 kg, and the store accepted them."""
+    stock_mess({rice: 50})
+    [row] = save(mess, RETURNS, {rice: 40})
+    post(store, f"{STOCK}returns/{row['id']}/accept/", expect=200)
+    return row
+
+
+@SAME_ITEM_AND_MESS
+def test_ac8_the_admins_correction_of_a_partly_issued_return_counts_at_once(
+    returned, send, admin, mess_b, rice, store_stock, mess_stock, replacement, left, right
+):
+    send(mess_b, {rice: 1})
+
+    _, new = correct(admin, returned, replacement)["movements"]
+
+    assert (new["type"], new["status"]) == ("RETURN", "ACCEPTED")
+    assert new["date"] == replacement.get("date", returned["date"])
+    assert (mess_stock(), store_stock()) == ({"Rice": left}, {"Rice": right})
+
+
+def test_ac8_a_correction_cannot_take_back_what_the_mess_has_eaten(
+    stock_mess, admin, mess, rice, store_stock, mess_stock
+):
+    [row] = stock_mess({rice: 40})
+    save(mess, CONSUMPTION, {rice: 1})
+
+    errors = correct(admin, row, {"quantity": "0.5"}, expect=400)
+
+    assert errors == {"detail": "This would leave Rice in Mess A at -0.5 kg."}
+    assert (store_stock(), mess_stock()) == ({}, {"Rice": 39})
+
+
+def test_ac8_a_correction_cannot_issue_more_than_the_store_has(
+    receive, stock_mess, admin, rice, store_stock, mess_stock
+):
+    receive({rice: 4})
+    [row] = stock_mess({rice: 40})
+
+    errors = correct(admin, row, {"quantity": "45"}, expect=400)
+
+    assert errors == {"detail": "This would leave Rice in the store at -1 kg."}
+    assert (store_stock(), mess_stock()) == ({"Rice": 4}, {"Rice": 40})
+
+
+def test_ac8_a_corrected_return_is_checked_at_both_locations(
+    returned, send, admin, mess_b, rice, store_stock, mess_stock
+):
+    send(mess_b, {rice: 1})
+
+    errors = correct(admin, returned, {"quantity": "0.5"}, expect=400)
+    assert errors == {"detail": "This would leave Rice in the store at -0.5 kg."}
+    errors = correct(admin, returned, {"quantity": "51"}, expect=400)
+    assert errors == {"detail": "This would leave Rice in Mess A at -1 kg."}
+
+    assert (store_stock(), mess_stock()) == ({"Rice": 39}, {"Rice": 10})
+
+
+def test_ac8_the_history_shows_that_the_admins_correction_accepted_the_row(
+    stock_mess, admin, admin_user, mess, rice
 ):
     [row] = stock_mess({rice: 40})
 
-    reversal, new = correct(admin, row, {"mess": mess_b.pk})["movements"]
+    body = correct(admin, row, {"quantity": "39"}, reason="weighed again", note="with the store")
+    new = body["movements"][1]
 
+    shown = mess.get(f"{MOVEMENTS}{new['id']}/").json()
+    [event] = shown["events"]
+    assert event["actor"] == admin_user.pk
+    assert (event["from_status"], event["to_status"]) == ("", "ACCEPTED")
+    assert event["note"] == (
+        f"Accepted by the Admin's correction of entry #{row['id']}: weighed again"
+    )
+    assert event["created_at"]
+    assert (shown["created_by"], shown["note"]) == (admin_user.pk, "with the store")
+
+
+def test_ac8_the_longest_reason_fits_in_the_history(stock_mess, admin, rice):
+    [row] = stock_mess({rice: 40})
+
+    _, new = correct(admin, row, {"quantity": "39"}, reason="x" * 200)["movements"]
+
+    assert new["events"][0]["note"].endswith("x" * 200)
+
+
+def test_ac8_another_item_or_mess_still_needs_acceptance(
+    receive, stock_mess, admin, mess_a, mess_b, rice, dal, store_stock, mess_stock
+):
+    """The other side never confirmed this item, or never saw this issue at all."""
+    receive({dal: 40})
+    [to_dal, to_mess_b] = [stock_mess({rice: 40})[0] for _ in range(2)]
+
+    _, new = correct(admin, to_dal, {"item": dal.pk, "quantity": "39"})["movements"]
+    assert (new["status"], new["events"]) == ("PENDING", [])
+    reversal, new = correct(admin, to_mess_b, {"mess": mess_b.pk})["movements"]
+    assert (new["status"], new["events"]) == ("PENDING", [])
     assert (reversal["mess"], new["mess"]) == (mess_a.pk, mess_b.pk)
-    assert (store_stock(), mess_stock()) == ({}, {})
+
+    assert (store_stock(), mess_stock(), mess_stock(mess_b)) == ({"Dal": 1, "Rice": 40}, {}, {})
+
+
+def test_ac8_a_return_of_another_item_still_needs_acceptance(
+    returned, stock_mess, admin, dal, store_stock, mess_stock
+):
+    stock_mess({dal: 40})
+
+    _, new = correct(admin, returned, {"item": dal.pk})["movements"]
+
+    assert (new["status"], new["events"]) == ("PENDING", [])
+    assert (store_stock(), mess_stock()) == ({}, {"Rice": 50})
+
+
+def test_ac8_naming_the_old_item_and_mess_is_no_change(stock_mess, admin, mess_a, rice):
+    [row] = stock_mess({rice: 40})
+
+    body = correct(admin, row, {"item": rice.pk, "mess": mess_a.pk, "quantity": "39"})
+
+    assert body["movements"][1]["status"] == "ACCEPTED"
+
+
+def test_ac8_a_repeated_correction_of_an_accepted_issue_counts_once(
+    stock_mess, admin, rice, store_stock, mess_stock
+):
+    [row] = stock_mess({rice: 40})
+    url, body = f"{MOVEMENTS}{row['id']}/correct/", correction(replacement={"quantity": "39"})
+    first = post(admin, url, body, expect=201).json()
+
+    assert post(admin, url, body, expect=200).json() == first
+    assert (store_stock(), mess_stock()) == ({"Rice": 1}, {"Rice": 39})
+
+
+def test_ac8_an_accepted_replacement_can_be_corrected_again(
+    stock_mess, admin, mess, store, rice, store_stock, mess_stock
+):
+    [row] = stock_mess({rice: 40})
+    save(mess, CONSUMPTION, {rice: 1})
+    _, second = correct(admin, row, {"quantity": "39"})["movements"]
+
+    assert "already corrected" in correct(admin, row, {"quantity": "38"}, expect=400)["detail"]
+    for client in (store, mess):
+        correct(client, second, {"quantity": "38"}, expect=403)
+    _, third = correct(admin, second, {"quantity": "38"})["movements"]
+
+    assert third["status"] == "ACCEPTED"
+    assert (store_stock(), mess_stock()) == ({"Rice": 2}, {"Rice": 37})
+
+
+def test_ac8_a_confirmed_dispute_is_corrected_at_once(
+    disputed, admin, rice, store_stock, mess_stock
+):
+    """60 of 100 kg issued and disputed; the Admin confirmed the 60 kg."""
+    row = post(admin, f"{disputed}resolve-confirm/", {"note": "60 sent"}, expect=200).json()
+
+    _, new = correct(admin, row, {"quantity": "55"})["movements"]
+
+    assert new["status"] == "ACCEPTED"
+    assert (store_stock(), mess_stock()) == ({"Rice": 45}, {"Rice": 55})
+
+
+def test_ac8_the_reissue_of_a_loss_is_corrected_at_once(
+    disputed, admin, store, mess, rice, store_stock, mess_stock
+):
+    """60 of 100 kg issued, 50 arrived, 10 lost. The loss is its own row and does not follow."""
+    body = {**correction(), "received_quantity": "50", "note": "lost"}
+    reissue, waste = post(admin, f"{disputed}resolve-loss/", body, expect=201).json()["movements"]
+    for client in (store, mess):
+        correct(client, reissue, {"quantity": "48"}, expect=403)
+
+    _, new = correct(admin, reissue, {"quantity": "48"})["movements"]
+
+    assert (new["status"], new["disputed_issue"]) == ("ACCEPTED", None)
+    assert admin.get(f"{MOVEMENTS}{waste['id']}/").json()["reversed_by"] is None
+    assert (store_stock(), mess_stock()) == ({"Rice": 42}, {"Rice": 48})
 
 
 def test_ac8_an_accepted_issue_that_is_eaten_cannot_be_reversed(

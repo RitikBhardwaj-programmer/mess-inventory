@@ -1,6 +1,6 @@
 # Mess Inventory: state
 
-Last updated: 2026-12-16 (stage 4, after the review of stages 2 to 4).
+Last updated: 2026-12-16 (stage 4, after the review of stages 2 to 4 and the M4 decision).
 
 ## Done
 - Stage 1, on `main`: spec, plan, Django skeleton with split settings, `/api/health/`, Postgres
@@ -46,6 +46,11 @@ gets 403; a row or mess that the user cannot see gives 404.
   `request_id` with the same content answers 200 with the first rows. With other content it is 400.
   The mess of the user is part of the content: a repeat after a move to another mess is 400.
 - `correct` checks the role (403) and the fields in `replacement` (400) before it looks up any id.
+- `correct` on an accepted issue or return (A only): the second row in `movements` is `ACCEPTED` if
+  item and mess stay the same, else `PENDING`. An accepted one has one event: `from_status` is
+  empty, the actor is the Admin, and `note` is "Accepted by the Admin's correction of entry #<id>:
+  <reason>". A balance below zero is 400 with `{"detail": "This would leave Rice in Mess A at
+  -0.5 kg."}`.
 - An error in a row is `{"rows": {"<index>": {"<field>": ["..."]}}}`.
 - For the reports, use `stock.services.effect_on(location)`: it is the one definition of what a
   row does to a balance. `balances(location)` gives all items at once.
@@ -85,9 +90,15 @@ Test gaps closed:
 
 Passed after the fixes: 531 backend tests (99% coverage), ruff, no missing migrations.
 
-**Open, the user must decide (M4):** an accepted issue cannot be corrected once the mess has used
-part of it, because the replacement starts as pending. Example: 40 accepted, 1 eaten, then a
-correction from 40 to 39 is refused.
+**M4, decided by the user on 2026-12-16 and built:** the Admin's correction of an accepted issue
+counts at once. Before, the replacement started as pending, so 40 accepted with 1 eaten could not
+become 39. The same rule applies to returns, because they had the same problem. The exact rule is in
+Decisions. Migration `stock.0003` extends the trigger. 10 deliberate breakages of the new rule (6 in
+the trigger, 4 in the service) each made a test fail. The row lock inside the trigger has no test:
+it matters only for two direct inserts that skip the service.
+
+Passed after M4: 561 backend tests (99% coverage), ruff, no missing migrations, 0003 forward and back
+on the test database, and forward on the local database.
 
 ## Stage 3 verification (2026-12-15)
 Passed: 263 backend tests (99% coverage), ruff, no missing migrations, and the upgrade of the local
@@ -159,7 +170,14 @@ Nothing.
     their own consumption and wastage; the Admin everything. Only the Admin corrects an accepted
     issue or return (both sides confirmed it) and the rows of a resolved dispute.
   - Correct checks the balance after both rows, so a receipt of 100 can become 90 when 80 are gone.
-  - A corrected issue or return starts as pending again.
+  - The Admin's correction of an accepted issue or return (user decision, 2026-12-16): with the same
+    item and mess, the new row is `ACCEPTED` at once, with an event by the Admin. With another item
+    or mess it starts as `PENDING`, because the other side never confirmed that.
+  - The trigger allows such an `ACCEPTED` row only in the request that holds the reversal of an
+    accepted row of the same type, item and mess, and only once per request.
+  - A correction of the reissue of "Resolve as loss" also counts at once. It does not change the
+    wastage row of the loss: the Admin corrects that row too, if it is wrong. The new issue has no
+    `disputed_issue`.
   - The rows of "Resolve as loss" have the date of the disputed issue.
   - The Store Manager sees the rows that touch the store, not what happens inside a mess.
   - `invoice_no` is optional, because a vendor may give no bill.
@@ -180,4 +198,4 @@ again. College Helpdesk has the same limit.
   `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
 
 ## Next step
-The user decides M4 (see the review above). Then merge `feature/ledger`, then stage 5 (reports).
+Merge `feature/ledger`, then stage 5 (reports).

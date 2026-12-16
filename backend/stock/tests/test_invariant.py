@@ -29,7 +29,7 @@ from stock.tests.helpers import (
 
 pytestmark = pytest.mark.django_db
 
-SEEDS, STEPS = 5, 90
+SEEDS, STEPS = 5, 120
 
 
 def independent_sum():
@@ -73,6 +73,8 @@ class Game:
         self.clients, self.vendor, self.items, self.messes = clients, vendor, items, messes
         # The columns that accepted corrections really changed.
         self.changed = Counter()
+        # (type, status) of the rows that replaced an accepted issue or return.
+        self.handovers = Counter()
 
     def rows(self, **fields):
         items = self.random.sample(self.items, self.random.randint(1, len(self.items)))
@@ -157,12 +159,14 @@ class Game:
         return self.answer("RETURN", "DISPUTED", ["resolve-cancel", "resolve-confirm"], "admin")
 
     def correct(self):
-        # The type first: otherwise the rare types would hardly ever be corrected. Issues and
-        # adjustments more often: each has a field that only it can change.
-        types = ["RECEIPT", "RETURN", "CONSUME", "WASTE", *["ISSUE", "ADJUST"] * 2]
+        # The type first: otherwise the rare types would hardly ever be corrected. The types
+        # with a rule of their own more often.
+        types = ["RECEIPT", "CONSUME", "WASTE", *["ISSUE", "RETURN", "ADJUST"] * 2]
         type_ = self.random.choice(types)
-        # A row that is already corrected would always be refused (see AC8).
-        pk = self.any_row(type=type_, reversal__isnull=True)
+        # A row that is already corrected, or a handover that is not accepted, would always be
+        # refused (see AC8).
+        status = "ACCEPTED" if type_ in ("ISSUE", "RETURN") else ""
+        pk = self.any_row(type=type_, status=status, reversal__isnull=True)
         if pk is None:
             return None
         options = {
@@ -185,6 +189,10 @@ class Game:
             ).values():
                 columns = ("item_id", "quantity", "mess_id", "date", "direction")
                 self.changed.update(name for name in columns if new[name] != old[name])
+                if type_ in ("ISSUE", "RETURN"):
+                    same = (new["item_id"], new["mess_id"]) == (old["item_id"], old["mess_id"])
+                    assert new["status"] == ("ACCEPTED" if same else "PENDING")
+                    self.handovers[type_, new["status"]] += 1
         return response
 
 
@@ -202,12 +210,16 @@ OPERATIONS = [
     "consume",
     "consume",
     "return_stock",
+    "return_stock",
+    "answer_return",
     "answer_return",
     "cancel_return",
     "resolve_return",
     "waste_at_mess",
     "waste_at_store",
     "adjust",
+    "correct",
+    "correct",
     "correct",
     "correct",
     "correct",
@@ -239,7 +251,7 @@ def test_balances_match_an_independent_sum_after_random_operations(
 ):
     items, messes = [rice, dal, eggs], [mess_a, mess_b]
     clients = {"admin": admin, "store": store, mess_a.pk: mess, mess_b.pk: other_mess}
-    done, changed = Counter(), Counter()
+    done, changed, handovers = Counter(), Counter(), Counter()
 
     for seed in range(SEEDS):
         game = Game(seed, clients, vendor, items, messes)
@@ -260,10 +272,14 @@ def test_balances_match_an_independent_sum_after_random_operations(
         check(items, messes, one_by_one=True)
         check_one_consumption_per_date()
         changed += game.changed
+        handovers += game.handovers
 
     # The test is only worth something if every kind of operation really happened.
     assert set(OPERATIONS) | {"refused"} == set(done), done
     assert set(changed) == {"item_id", "quantity", "mess_id", "date", "direction"}, changed
+    assert {("ISSUE", "ACCEPTED"), ("ISSUE", "PENDING"), ("RETURN", "ACCEPTED")} <= set(
+        handovers
+    ), handovers
     reversed_types = set(
         StockMovement.objects.filter(type="REVERSAL").values_list("reverses__type", flat=True)
     )
