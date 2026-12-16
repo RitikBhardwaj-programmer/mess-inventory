@@ -25,7 +25,8 @@ function fakeClient(user, overrides = {}) {
     login: vi.fn(),
     logout: vi.fn().mockResolvedValue(undefined),
     changePassword: vi.fn(),
-    request: vi.fn(),
+    request: vi.fn().mockResolvedValue([]),
+    download: vi.fn(),
     setSessionChangeHandler: vi.fn(),
     ...overrides,
   };

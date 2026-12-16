@@ -26,3 +26,20 @@ export function formatQuantity(value) {
   const trimmed = text.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
   return trimmed === '-0' ? '0' : trimmed;
 }
+
+function toMicros(value) {
+  const text = String(value ?? '0').trim();
+  const neg = text.startsWith('-');
+  const unsigned = neg ? text.slice(1) : text;
+  const [wholePart = '0', fracPart = ''] = unsigned.split('.');
+  const padded = (fracPart + '000').slice(0, 3);
+  const raw = BigInt(wholePart || '0') * 1000n + BigInt(padded);
+  return neg ? -raw : raw;
+}
+
+export function compareQuantity(a, b) {
+  const diff = toMicros(a) - toMicros(b);
+  if (diff < 0n) return -1;
+  if (diff > 0n) return 1;
+  return 0;
+}

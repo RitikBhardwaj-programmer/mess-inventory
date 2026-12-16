@@ -11,7 +11,15 @@ import LoginPage from './pages/auth/LoginPage.jsx';
 import ItemsPage from './pages/catalog/ItemsPage.jsx';
 import UnitsPage from './pages/catalog/UnitsPage.jsx';
 import MessHome from './pages/mess/MessHome.jsx';
+import AdjustmentPage from './pages/stock/AdjustmentPage.jsx';
+import HistoryPage from './pages/stock/HistoryPage.jsx';
+import MovementDetailPage from './pages/stock/MovementDetailPage.jsx';
+import StockBalancesPage from './pages/stock/StockBalancesPage.jsx';
+import WastagePage from './pages/stock/WastagePage.jsx';
+import IssuePage from './pages/store/IssuePage.jsx';
+import ReceiptPage from './pages/store/ReceiptPage.jsx';
 import StoreHome from './pages/store/StoreHome.jsx';
+import StoreReturnsPage from './pages/store/StoreReturnsPage.jsx';
 
 // [path, page, the only role that may open it]
 const ROLE_PAGES = [
@@ -23,6 +31,14 @@ const ROLE_PAGES = [
   ['/admin/vendors', VendorsPage, 'ADMIN'],
   ['/admin/users', UsersPage, 'ADMIN'],
   [ROLES.STORE_MANAGER.home, StoreHome, 'STORE_MANAGER'],
+  ['/store/receipts/new', ReceiptPage, 'STORE_MANAGER'],
+  ['/store/issues/new', IssuePage, 'STORE_MANAGER'],
+  ['/store/returns', StoreReturnsPage, 'STORE_MANAGER'],
+  ['/store/wastage/new', WastagePage, 'STORE_MANAGER'],
+  ['/store/adjustments/new', AdjustmentPage, 'STORE_MANAGER'],
+  ['/store/stock', StockBalancesPage, 'STORE_MANAGER'],
+  ['/store/history', HistoryPage, 'STORE_MANAGER'],
+  ['/store/history/:id', MovementDetailPage, 'STORE_MANAGER'],
   ['/store/items', ItemsPage, 'STORE_MANAGER'],
   ['/store/units', UnitsPage, 'STORE_MANAGER'],
   [ROLES.MESS_MANAGER.home, MessHome, 'MESS_MANAGER'],
