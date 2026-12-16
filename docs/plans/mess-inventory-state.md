@@ -1,6 +1,6 @@
 # Mess Inventory: state
 
-Last updated: 2026-12-16 (stage 6: all frontend screens).
+Last updated: 2026-12-16 (stage 7 code ready on `feature/demo-deploy`).
 
 ## Done
 - Stage 1, on `main`: spec, plan, Django skeleton with split settings, `/api/health/`, Postgres
@@ -17,6 +17,10 @@ Last updated: 2026-12-16 (stage 6: all frontend screens).
 - Stage 6, on `main`: shared API/date/quantity/error helpers, navigation, Admin master data
   and users, Store Manager screens, Mess Manager screens, Admin dashboard, disputes, entries,
   and reports with authenticated file downloads (merged from `feature/frontend`).
+- Stage 7, on `feature/demo-deploy`: `gunicorn>=27.0,<28.0` in `requirements.txt`, `FRONTEND_DIST`
+  and optional `POSTGRES_SSLMODE` in `base.py`, Render `prod.py` (`RENDER_EXTERNAL_HOSTNAME`,
+  `RENDER_EXTERNAL_URL`, `WHITENOISE_ROOT`, `connect_timeout=10`), SPA `spa()` catch-all route,
+  `render.yaml`, `.env.example`, `README.md`, and `config/tests/test_prod.py`.
 
 ## Stock API (stage 4)
 All paths start with `/api/stock/`. A = Admin, S = Store Manager, M = Mess Manager. A wrong role
@@ -79,6 +83,16 @@ All paths start with `/api/reports/` and require `ADMIN` (other roles get 403; a
   (`item-ledger/` also includes `"has_negative_day": true|false`). `kind` is `"text"`, `"date"` (`YYYY-MM-DD` or `null`), or `"quantity"` (3-decimal string or `null`).
 - Dashboard JSON shape:
   `{"store_stock": [{"item", "item_name", "unit_code", "balance", "reorder_level", "is_low"}], "low_stock_count", "pending_issues": {"count", "oldest": [...]}, "disputed": {"count", "oldest": [...]}, "pending_returns": {"count", "oldest": [...]}, "messes_without_consumption_yesterday": [{"id", "name"}]}`.
+
+## Stage 7 verification (2026-12-16)
+Passed (with `frontend/dist` built): 595 backend tests (99% coverage), `ruff check .`,
+`ruff format --check .`, `makemigrations --check --dry-run`, and 53 frontend tests + lint + build.
+`config/tests/test_prod.py` verifies SPA serving, unknown `/api/` JSON 404s, WhiteNoise asset
+serving, `prod.py` settings, optional `POSTGRES_SSLMODE`, and `manage.py check --deploy`
+(only intended warnings `security.W005` and `security.W021`).
+
+**Not verified:** `gunicorn` start command on Linux (Windows dev environment), live GitHub CI,
+Neon Postgres connection, and live Render `NUM_PROXIES` / HTTPS checks (part 3 & 4 of stage 7).
 
 ## Stage 6 verification (2026-12-16)
 Passed: frontend ESLint + Prettier (`npm run lint`), 53 Vitest unit/component tests (`npm run test`),
@@ -246,5 +260,6 @@ outside `cp1252` are replaced with `?` in PDF exports (CSV and Excel preserve fu
   `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
 
 ## Next step
-Start stage 7 (GitHub, CI and Render demo hosting) on `feature/demo-deploy` once user decisions
-(`gunicorn`, Neon, private GitHub repo) are confirmed. [stage-7-hosting.md](stage-7-hosting.md) says how.
+Create the private GitHub repository (`gh repo create`), push `main` after merging
+`feature/demo-deploy`, verify green CI, create the Neon PostgreSQL 16 project and Render
+Blueprint, and complete Part 4 live checks in [stage-7-hosting.md](stage-7-hosting.md).

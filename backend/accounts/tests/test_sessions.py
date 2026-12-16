@@ -41,11 +41,11 @@ OPEN_WITH_TEMPORARY_PASSWORD = {"login", "refresh", "logout", "me", "change-pass
 
 
 def api_route_names(patterns=None):
-    """The names of all registered routes, so routes of later stages are covered too."""
+    """The names of all API routes, so routes of later stages are covered too."""
     for pattern in get_resolver().url_patterns if patterns is None else patterns:
         if hasattr(pattern, "url_patterns"):
             yield from api_route_names(pattern.url_patterns)
-        else:
+        elif pattern.name != "spa":
             yield pattern.name, pattern.pattern.converters
 
 

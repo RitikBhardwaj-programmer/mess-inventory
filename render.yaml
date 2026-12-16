@@ -1,0 +1,59 @@
+# Render Blueprint for the free review demo. Steps: README "Demo deploy".
+# Demo data only; uses an external Neon PostgreSQL 16 database.
+
+services:
+  - type: web
+    name: mess-inventory
+    runtime: python
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health/
+    buildCommand: >-
+      pip install -r backend/requirements.txt &&
+      cd frontend && npm ci --include=dev && npm run build &&
+      cd ../backend && python manage.py collectstatic --noinput
+    # The free plan has no shell or pre-deploy step, so setup runs on every start; each
+    # command only does what is still missing. The access log omits the query string and prints
+    # X-Forwarded-For so NUM_PROXIES can be verified.
+    startCommand: >-
+      cd backend &&
+      python manage.py migrate --noinput &&
+      python manage.py seed_demo &&
+      exec gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+      --workers 2 --threads 4
+      --access-logfile - --access-logformat '%(m)s %(U)s %(s)s xff="%({x-forwarded-for}i)s"'
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: NODE_VERSION
+        value: 24.24.0
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_EMAIL_DOMAIN
+        value: nitsri.ac.in
+      # Trusted proxies in front of the app. Verify with xff="..." in the Render log after deploy.
+      - key: NUM_PROXIES
+        value: "3"
+      - key: DEMO_DATA
+        value: "true"
+      - key: POSTGRES_SSLMODE
+        value: require
+      - key: POSTGRES_PORT
+        value: "5432"
+      # Typed in the Render dashboard when the Blueprint is created; never in the repository.
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_DB
+        sync: false
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_STORE_PASSWORD
+        sync: false
+      - key: DEMO_MESS_PASSWORD
+        sync: false

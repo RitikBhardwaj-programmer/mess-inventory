@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from config.cache import SHARED_CACHES
 
 BASE_DIR = Path(__file__).resolve().parents[2]
+FRONTEND_DIST = BASE_DIR.parent / "frontend" / "dist"
 
 # Real environment variables win over .env values.
 load_dotenv(BASE_DIR.parent / ".env")
@@ -73,6 +74,8 @@ DATABASES = {
         "OPTIONS": {"connect_timeout": 5},
     }
 }
+if os.environ.get("POSTGRES_SSLMODE"):
+    DATABASES["default"]["OPTIONS"]["sslmode"] = os.environ["POSTGRES_SSLMODE"].strip()
 
 AUTH_USER_MODEL = "accounts.User"
 

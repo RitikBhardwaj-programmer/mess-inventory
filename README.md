@@ -8,9 +8,8 @@ Django + DRF + PostgreSQL + React (Vite).
 - Finish the remaining stages: [docs/plans/continue-v1.md](docs/plans/continue-v1.md)
 - Progress: [docs/plans/mess-inventory-state.md](docs/plans/mess-inventory-state.md)
 
-This is stage 6 of 7: login, the three roles, the APIs for users, catalog, stock and reports,
-plus all React screens for Admin, Store Manager and Mess Manager (`seed_demo` for demo data).
-Stage 7 covers GitHub CI and demo hosting.
+This is stage 7 (demo-deploy ready): login, the three roles, the APIs for users, catalog, stock
+and reports, all React screens, `seed_demo`, and Render + Neon deployment config.
 
 ## Requirements
 
@@ -128,6 +127,37 @@ Never set `DEMO_DATA=true` on a production or real database. The command refuses
 - PDF exports use ReportLab's built-in `Helvetica` font, which does not include Hindi/Devanagari
   letters. Characters outside `cp1252` are replaced with `?` in PDFs; CSV and Excel exports keep
   full UTF-8 text.
+
+## Demo deploy
+
+Hosted on Render free tier (`render.yaml`) with Neon Free PostgreSQL 16 (demo data only).
+
+### Steps
+
+1. **Neon:** Create project `mess-inventory-demo` (PostgreSQL 16, Singapore). Under **Connect**,
+   turn connection pooling **off** and copy the direct host, database, user, and password.
+2. **GitHub:** Create a **private** repository and push `main` (verify `git log --all --oneline -- .env` prints nothing first), then wait for green CI.
+3. **Render:** Choose **New → Blueprint** on the private repository, and enter the `sync: false`
+   secrets (`POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and three
+   distinct 14+ character passwords for `DEMO_ADMIN_PASSWORD`, `DEMO_STORE_PASSWORD`,
+   `DEMO_MESS_PASSWORD`).
+4. **Verify `NUM_PROXIES`:** Open the live site, read `xff="..."` in the Render access log, and
+   count entries from the right to your public IP (default `"3"`). Run the live checks in
+   [docs/plans/stage-7-hosting.md](docs/plans/stage-7-hosting.md).
+
+### Limits
+
+- Demo data only (`DEMO_DATA=true`); never connect this service to real hostel data.
+- Render free services sleep after 15 minutes of inactivity (~1 minute cold start).
+- Demo dates are anchored to the first boot; after one day, "no consumption yesterday" lists all
+  messes.
+
+### Update and roll back
+
+- **Update:** Merge changes to `main` and push; Render auto-deploys after build, runs `migrate`,
+  `seed_demo` (no-op once seeded), and starts `gunicorn`.
+- **Roll back:** In Render **Events**, click **Rollback** on the last good deploy. Before any
+  deploy that adds a database migration, create a Neon branch so the database can be restored too.
 
 ## Checks
 

@@ -1,13 +1,27 @@
 import logging
 
+from django.conf import settings
 from django.db import DatabaseError, InterfaceError, connection
-from django.http import JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
+from django.views.decorators.http import require_safe
 from django.views.defaults import page_not_found
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 logger = logging.getLogger(__name__)
+
+
+@require_safe
+def spa(request):
+    """Serve index.html for every non-API URL so deep links survive a reload."""
+    index = settings.FRONTEND_DIST / "index.html"
+    if not index.is_file():  # Development: Vite serves the frontend.
+        raise Http404
+    response = HttpResponse(index.read_bytes(), content_type="text/html; charset=utf-8")
+    # It names the hashed asset files of one build, so it must not be reused after a deploy.
+    response["Cache-Control"] = "no-cache"
+    return response
 
 
 def not_found(request, exception):
