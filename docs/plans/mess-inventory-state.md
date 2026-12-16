@@ -39,7 +39,9 @@ Note: `runserver` exits when the database does not answer, so start the database
   tested on users. Stages 3 to 5 must use it for mess data.
 
 ## In progress
-Nothing.
+Stage 4 (stock ledger, backend) on `feature/ledger`. The model, triggers, service, API and the two
+catalog checks exist. Tests exist for AC2 to AC4. Still to do: tests for AC5, AC6, AC8, AC10, AC11,
+constraints, concurrency and the invariant; then README, this file, full checks.
 
 ## Decisions
 - Ports: Django 8800, Vite 5173, Postgres 55440.

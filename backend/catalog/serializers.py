@@ -69,6 +69,19 @@ class ItemSerializer(_CleanedNameMixin, serializers.ModelSerializer):
             "is_active",
         ]
 
+    def validate_unit(self, value):
+        # On a PATCH the item is locked (`update_object`), and every stock write locks it too, so
+        # no movement can be saved between this check and the save.
+        if (
+            self.instance is not None
+            and value != self.instance.unit
+            and self.instance.movements.exists()
+        ):
+            raise serializers.ValidationError(
+                "The unit cannot change, because this item already has stock movements."
+            )
+        return value
+
 
 class MessSerializer(_CleanedNameMixin, serializers.ModelSerializer):
     class Meta:

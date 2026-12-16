@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from django.db import IntegrityError, models, transaction
 from django.db.models import ProtectedError
+from django.db.models.functions import Floor
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
@@ -138,6 +139,18 @@ def create_unit(data, actor):
     return unit
 
 
+def _refuse_whole_numbers_only(unit):
+    """`unit` must be locked: a stock write with a decimal quantity locks it too."""
+    # One filter() call, so that both conditions look at the same movement.
+    with_decimals = Item.objects.filter(
+        unit=unit, movements__quantity__gt=Floor("movements__quantity")
+    )
+    if with_decimals.exists():
+        raise ValidationError(
+            {"allows_decimal": ["Stock movements already use decimal quantities in this unit."]}
+        )
+
+
 def update_unit(pk, validate, actor):
     """Update a unit, sync its UnitKey rows, and record an UPDATE audit event atomically."""
     keys_holder = {}
@@ -156,6 +169,8 @@ def update_unit(pk, validate, actor):
             unit.code = new_code
             unit.name = new_name
             if "allows_decimal" in data:
+                if unit.allows_decimal and not data["allows_decimal"]:
+                    _refuse_whole_numbers_only(unit)
                 unit.allows_decimal = data["allows_decimal"]
             unit.save()
 
