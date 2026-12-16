@@ -88,8 +88,8 @@ export default function StockBalancesPage() {
           </label>
         </div>
         {!isStore && (
-          <Link to="/mess/consumption">
-            <button type="button">Enter consumption</button>
+          <Link className="btn" to="/mess/consumption">
+            Enter consumption
           </Link>
         )}
       </div>

@@ -81,7 +81,7 @@ All paths start with `/api/reports/` and require `ADMIN` (other roles get 403; a
   `{"store_stock": [{"item", "item_name", "unit_code", "balance", "reorder_level", "is_low"}], "low_stock_count", "pending_issues": {"count", "oldest": [...]}, "disputed": {"count", "oldest": [...]}, "pending_returns": {"count", "oldest": [...]}, "messes_without_consumption_yesterday": [{"id", "name"}]}`.
 
 ## Stage 6 verification (2026-12-16)
-Passed: frontend ESLint + Prettier (`npm run lint`), 49 Vitest unit/component tests (`npm run test`),
+Passed: frontend ESLint + Prettier (`npm run lint`), 53 Vitest unit/component tests (`npm run test`),
 and production Vite build (`npm run build`). Backend did not change in stage 6.
 
 **Not verified:** live browser walkthrough at desktop and 375 px against a seeded local server,

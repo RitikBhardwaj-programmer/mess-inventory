@@ -67,21 +67,17 @@ export default function StoreHome() {
   return (
     <PageFrame title="Store home">
       <div className="actions" style={{ marginBottom: '20px' }}>
-        <Link to="/store/receipts/new">
-          <button type="button">Record receipt</button>
+        <Link className="btn" to="/store/receipts/new">
+          Record receipt
         </Link>
-        <Link to="/store/issues/new">
-          <button type="button">Issue to a mess</button>
+        <Link className="btn" to="/store/issues/new">
+          Issue to a mess
         </Link>
-        <Link to="/store/returns">
-          <button type="button" className="btn-secondary">
-            Pending returns ({returnsState.data?.count ?? 0})
-          </button>
+        <Link className="btn btn-secondary" to="/store/returns">
+          Pending returns ({returnsState.data?.count ?? 0})
         </Link>
-        <Link to="/store/stock">
-          <button type="button" className="btn-secondary">
-            View store stock
-          </button>
+        <Link className="btn btn-secondary" to="/store/stock">
+          View store stock
         </Link>
       </div>
 

@@ -127,6 +127,76 @@ describe('Receipt form (AC1 & request_id)', () => {
     await waitFor(() => expect(sentIds).toHaveLength(3));
     expect(sentIds[2]).not.toBe(sentIds[1]);
   });
+
+  test('a double click / rapid second submit sends only one request', async () => {
+    let resolveSave;
+    let postCount = 0;
+    const client = makeClient(async (path, init) => {
+      if (path.startsWith('/api/vendors/')) return [{ id: 5, name: 'Sharma Traders' }];
+      if (path.startsWith('/api/items/')) {
+        return [
+          { id: 1, name: 'Rice', category: 1, unit: 1, unit_code: 'kg', allows_decimal: true },
+        ];
+      }
+      if (path === '/api/categories/') return [{ id: 1, name: 'Grains' }];
+      if (path === '/api/units/') return [{ id: 1, code: 'kg', name: 'Kilogram' }];
+      if (path === '/api/stock/receipts/' && init?.method === 'POST') {
+        postCount += 1;
+        return new Promise((resolve) => {
+          resolveSave = () => resolve({ movements: [{ id: 101 }] });
+        });
+      }
+      throw new Error(`Unexpected ${path}`);
+    });
+
+    open('/store/receipts/new', client);
+    await screen.findByRole('option', { name: 'Sharma Traders' });
+
+    fireEvent.change(screen.getByLabelText('Vendor'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Item (row 1)'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Quantity (kg)'), { target: { value: '10' } });
+
+    const form = screen.getByRole('button', { name: 'Save receipt' }).closest('form');
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    await waitFor(() => expect(postCount).toBe(1));
+    resolveSave();
+    await screen.findByText('Saved receipt (1 row(s)).');
+    expect(postCount).toBe(1);
+  });
+});
+
+describe('Store returns dispute', () => {
+  test('dispute requires a note', async () => {
+    const client = makeClient(async (path) => {
+      if (path.startsWith('/api/stock/movements/')) {
+        return {
+          count: 1,
+          results: [
+            {
+              id: 21,
+              date: '2026-12-16',
+              mess_name: 'Mess A',
+              item_name: 'Rice',
+              quantity: '5.000',
+              unit_code: 'kg',
+              status: 'PENDING',
+              note: '',
+            },
+          ],
+        };
+      }
+      return [];
+    });
+
+    open('/store/returns', client);
+    fireEvent.click(await screen.findByRole('button', { name: 'Dispute' }));
+    const dialog = screen
+      .getByRole('heading', { level: 2, name: 'Dispute return #21' })
+      .closest('dialog');
+    expect(within(dialog).getByLabelText('Reason for dispute').required).toBe(true);
+  });
 });
 
 describe('Correct button visibility for Store Manager', () => {

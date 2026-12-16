@@ -189,13 +189,11 @@ export default function MessHome() {
       <div className="section-head">
         <h2>Current stock</h2>
         <div className="actions">
-          <Link to="/mess/consumption">
-            <button type="button">Daily consumption</button>
+          <Link className="btn" to="/mess/consumption">
+            Daily consumption
           </Link>
-          <Link to="/mess/returns/new">
-            <button type="button" className="btn-secondary">
-              Return stock
-            </button>
+          <Link className="btn btn-secondary" to="/mess/returns/new">
+            Return stock
           </Link>
         </div>
       </div>

@@ -482,12 +482,45 @@ label > textarea {
   margin-top: var(--space-1);
 }
 
-label > input[type='checkbox'] {
+label > input[type='checkbox'],
+label > input[type='radio'] {
   display: inline-block;
   width: auto;
   min-height: 20px;
   margin-right: var(--space-2);
   vertical-align: middle;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  color: var(--white);
+  background: var(--navy);
+  border: 1px solid var(--navy);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-4);
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.btn:hover {
+  background: var(--navy-hover);
+  color: var(--white);
+}
+
+.btn.btn-secondary {
+  background: var(--white);
+  color: var(--navy);
+  border-color: var(--navy);
+}
+
+.btn.btn-secondary:hover {
+  background: var(--surface);
+  color: var(--navy);
 }
 
 /* ----- Grids, filters, actions, cards ----- */

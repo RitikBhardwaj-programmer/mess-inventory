@@ -86,6 +86,19 @@ describe('Disputes resolution', () => {
     expect(resolvedBody.received_quantity).toBe('0');
     expect(resolvedBody.note).toBe('Nothing arrived');
     expect(resolvedBody.request_id).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel: the store was wrong' }));
+    const cancelModal = within(
+      screen.getByRole('heading', { level: 2, name: 'Resolve issue #41' }).closest('dialog'),
+    );
+    expect(cancelModal.getByLabelText('Resolution note').required).toBe(true);
+    fireEvent.click(cancelModal.getByRole('button', { name: 'Close' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm: the mess was wrong' }));
+    const confirmModal = within(
+      screen.getByRole('heading', { level: 2, name: 'Resolve issue #41' }).closest('dialog'),
+    );
+    expect(confirmModal.getByLabelText('Resolution note').required).toBe(true);
   });
 });
 
@@ -140,6 +153,11 @@ describe('Reports downloads (AC9)', () => {
     );
     expect(downloadPath).not.toContain('mess=1');
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
+
+    // Switching to Item ledger without item/location clears the previous Issue Report title/table.
+    fireEvent.click(screen.getByRole('link', { name: 'Item ledger' }));
+    await screen.findByRole('heading', { level: 1, name: 'Reports' });
+    expect(screen.queryByText('Rice')).toBeNull();
   });
 });
 

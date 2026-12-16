@@ -61,6 +61,29 @@ describe('navigation and role access (AC10)', () => {
     );
   });
 
+  test('store manager and mess manager each see only their own nav links', async () => {
+    open(
+      '/store/units',
+      makeClient(STORE, async () => []),
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Units' });
+    const storeNav = screen.getByRole('navigation', { name: 'Main navigation' }).textContent;
+    expect(storeNav).toContain('Receive');
+    expect(storeNav).not.toContain('Users');
+    expect(storeNav).not.toContain('Consumption');
+
+    cleanup();
+    open(
+      '/mess/stock',
+      makeClient(MESS, async () => []),
+    );
+    await screen.findByRole('heading', { level: 1, name: /stock/i });
+    const messNav = screen.getByRole('navigation', { name: 'Main navigation' }).textContent;
+    expect(messNav).toContain('Consumption');
+    expect(messNav).not.toContain('Receive');
+    expect(messNav).not.toContain('Users');
+  });
+
   test('store manager cannot reach admin users page', async () => {
     open(
       '/admin/users',

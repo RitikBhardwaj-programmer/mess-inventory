@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import App from '../../App.jsx';
@@ -66,6 +66,12 @@ describe('Mess Home', () => {
 
     await screen.findByText('#11 (Rice): Accepted');
     expect(accepted).toEqual(['/api/stock/issues/11/accept/', '/api/stock/issues/12/accept/']);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Dispute' })[0]);
+    const dialog = screen
+      .getByRole('heading', { level: 2, name: 'Dispute issue #11' })
+      .closest('dialog');
+    expect(within(dialog).getByLabelText('Reason for dispute').required).toBe(true);
   });
 });
 
@@ -182,5 +188,53 @@ describe('Mess history Correct visibility', () => {
     open('/mess/history/2', client);
     await screen.findByText('Jhelum Mess');
     expect(screen.queryByRole('button', { name: 'Correct' })).toBeNull();
+  });
+
+  test('CorrectDialog keeps replacement.reason error on Entry reason separate from Correction reason', async () => {
+    const client = makeClient(async (path, init) => {
+      if (path === '/api/stock/movements/9/') {
+        return {
+          id: 9,
+          type: 'WASTE',
+          item: 1,
+          item_name: 'Rice',
+          unit_code: 'kg',
+          quantity: '2.000',
+          mess: 7,
+          mess_name: 'Jhelum Mess',
+          date: '2026-12-16',
+          status: '',
+          reason: 'Rats',
+          reversed_by: null,
+          created_by_name: 'Ravi',
+          created_at: '2026-12-16T06:00:00Z',
+          events: [],
+        };
+      }
+      if (path === '/api/items/') {
+        return [{ id: 1, name: 'Rice', unit_code: 'kg', is_active: true }];
+      }
+      if (path === '/api/stock/movements/9/correct/' && init?.method === 'POST') {
+        throw new ApiError(400, {
+          reason: ['Top reason error'],
+          replacement: { reason: ['Entry reason blank'] },
+        });
+      }
+      return [];
+    });
+
+    open('/mess/history/9', client);
+    fireEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+
+    const dialog = screen
+      .getByRole('heading', { level: 2, name: 'Correct entry #9' })
+      .closest('dialog');
+    const modal = within(dialog);
+    fireEvent.change(modal.getByLabelText('Entry reason'), { target: { value: '   ' } });
+    fireEvent.change(modal.getByLabelText('Correction reason'), { target: { value: 'Fix' } });
+    fireEvent.submit(modal.getByRole('button', { name: 'Save correction' }).closest('form'));
+
+    await modal.findByText('Entry reason blank');
+    expect(modal.getByText('Top reason error')).toBeTruthy();
   });
 });

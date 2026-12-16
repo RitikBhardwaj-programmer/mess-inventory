@@ -163,8 +163,8 @@ export default function ConsumptionPage({ embedded = false } = {}) {
     }
   }
 
-  const loading = balancesState.loading || existingState.loading;
-  const loadError = balancesState.error || existingState.error;
+  const loading = messesState.loading || balancesState.loading || existingState.loading;
+  const loadError = messesState.error || balancesState.error || existingState.error;
   const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
 
   const content = (
@@ -176,6 +176,7 @@ export default function ConsumptionPage({ embedded = false } = {}) {
             <label>
               Mess
               <select
+                required
                 value={messId}
                 onChange={(e) => {
                   setSelectedMess(e.target.value);
@@ -183,6 +184,7 @@ export default function ConsumptionPage({ embedded = false } = {}) {
                   setLocalItemErrors({});
                 }}
               >
+                {messes.length === 0 && <option value="">Choose a mess</option>}
                 {messes.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
@@ -228,9 +230,10 @@ export default function ConsumptionPage({ embedded = false } = {}) {
         </p>
 
         <LoadState
-          loading={loading && lines.length === 0}
+          loading={loading}
           error={loadError}
           onRetry={() => {
+            if (isAdmin) messesState.reload();
             balancesState.reload();
             existingState.reload();
           }}
@@ -283,16 +286,15 @@ export default function ConsumptionPage({ embedded = false } = {}) {
               );
             })}
           </div>
+          <ErrorList messages={pageErrors} />
+          {lines.some((l) => !l.existing) && (
+            <div style={{ marginTop: '16px' }}>
+              <button type="submit" disabled={action.busy}>
+                Save consumption
+              </button>
+            </div>
+          )}
         </LoadState>
-
-        <ErrorList messages={pageErrors} />
-        {lines.some((l) => !l.existing) && (
-          <div style={{ marginTop: '16px' }}>
-            <button type="submit" disabled={action.busy}>
-              Save consumption
-            </button>
-          </div>
-        )}
       </form>
 
       <CorrectDialog

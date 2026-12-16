@@ -4,7 +4,7 @@ import { useApiGet } from '../../api/useApiGet.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import EntryRows from '../../components/EntryRows.jsx';
-import { ErrorList, FieldError, Notice } from '../../components/Messages.jsx';
+import { ErrorList, FieldError, LoadState, Notice } from '../../components/Messages.jsx';
 import PageFrame from '../../components/PageFrame.jsx';
 import { earliestDate, today } from '../../lib/dates.js';
 import { collectPageErrors } from '../../lib/errors.js';
@@ -167,76 +167,90 @@ export default function ReceiptPage({ embedded = false } = {}) {
     'note',
   ]);
 
+  const prereqError =
+    vendorsState.error || itemsState.error || categoriesState.error || unitsState.error;
+
   const content = (
     <>
       <Notice>{notice}</Notice>
-      <form onSubmit={submit}>
-        <div className="form-grid">
-          <label>
-            Vendor
-            <select required value={vendor} onChange={(e) => setVendor(e.target.value)}>
-              <option value="">Choose a vendor</option>
-              {vendors.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-            <FieldError messages={saveAction.fieldErrors.vendor} />
-          </label>
-          <label>
-            Date
-            <input
-              type="date"
-              min={earliestDate(user.role)}
-              max={today()}
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-            <FieldError messages={saveAction.fieldErrors.date} />
-          </label>
-          <label>
-            Invoice number (optional)
-            <input
-              type="text"
-              maxLength={50}
-              value={invoiceNo}
-              onChange={(e) => setInvoiceNo(e.target.value)}
-            />
-            <FieldError messages={saveAction.fieldErrors.invoice_no} />
-          </label>
-          <label>
-            Note {user.role === 'ADMIN' ? '(required if older than 3 days)' : '(optional)'}
-            <input
-              type="text"
-              maxLength={500}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-            <FieldError messages={saveAction.fieldErrors.note} />
-          </label>
-        </div>
+      <LoadState
+        loading={false}
+        error={prereqError}
+        onRetry={() => {
+          vendorsState.reload();
+          itemsState.reload();
+          categoriesState.reload();
+          unitsState.reload();
+        }}
+      >
+        <form onSubmit={submit}>
+          <div className="form-grid">
+            <label>
+              Vendor
+              <select required value={vendor} onChange={(e) => setVendor(e.target.value)}>
+                <option value="">Choose a vendor</option>
+                {vendors.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+              <FieldError messages={saveAction.fieldErrors.vendor} />
+            </label>
+            <label>
+              Date
+              <input
+                type="date"
+                min={earliestDate(user.role)}
+                max={today()}
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+              <FieldError messages={saveAction.fieldErrors.date} />
+            </label>
+            <label>
+              Invoice number (optional)
+              <input
+                type="text"
+                maxLength={50}
+                value={invoiceNo}
+                onChange={(e) => setInvoiceNo(e.target.value)}
+              />
+              <FieldError messages={saveAction.fieldErrors.invoice_no} />
+            </label>
+            <label>
+              Note {user.role === 'ADMIN' ? '(required if older than 3 days)' : '(optional)'}
+              <input
+                type="text"
+                maxLength={500}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <FieldError messages={saveAction.fieldErrors.note} />
+            </label>
+          </div>
 
-        <EntryRows
-          rows={rows}
-          items={items}
-          rowErrors={mergedRowErrors}
-          onChangeRow={changeRow}
-          onAddRow={addRow}
-          onRemoveRow={removeRow}
-          extraActions={
-            <button type="button" className="btn-secondary" onClick={openNewItem}>
-              New item
-            </button>
-          }
-        />
+          <EntryRows
+            rows={rows}
+            items={items}
+            rowErrors={mergedRowErrors}
+            onChangeRow={changeRow}
+            onAddRow={addRow}
+            onRemoveRow={removeRow}
+            extraActions={
+              <button type="button" className="btn-secondary" onClick={openNewItem}>
+                New item
+              </button>
+            }
+          />
 
-        <ErrorList messages={pageErrors} />
-        <button type="submit" disabled={saveAction.busy}>
-          Save receipt
-        </button>
-      </form>
+          <ErrorList messages={pageErrors} />
+          <button type="submit" disabled={saveAction.busy}>
+            Save receipt
+          </button>
+        </form>
+      </LoadState>
 
       <ConfirmDialog open={newItemOpen} title="New item" onClose={() => setNewItemOpen(false)}>
         <form onSubmit={saveNewItem}>

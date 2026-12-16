@@ -74,7 +74,11 @@ export function parseApiError(error) {
     }
 
     if (key === 'replacement' && value && typeof value === 'object' && !Array.isArray(value)) {
-      extractFieldMap(value, fields, page);
+      const repFields = {};
+      extractFieldMap(value, repFields, page);
+      for (const [repKey, repMsgs] of Object.entries(repFields)) {
+        fields[`replacement.${repKey}`] = repMsgs;
+      }
       continue;
     }
 

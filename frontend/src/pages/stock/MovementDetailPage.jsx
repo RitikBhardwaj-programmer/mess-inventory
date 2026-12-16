@@ -22,8 +22,14 @@ export default function MovementDetailPage() {
   const state = useApiGet(`/api/stock/movements/${id}/`);
   const cancelAction = useAction();
 
+  const [prevId, setPrevId] = useState(id);
   const [correctOpen, setCorrectOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  if (id !== prevId) {
+    setPrevId(id);
+    setCorrectOpen(false);
+    setNotice('');
+  }
 
   const movement = state.data;
   const basePath = BASE_PATH[user.role];

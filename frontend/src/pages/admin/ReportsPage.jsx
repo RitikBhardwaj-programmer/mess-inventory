@@ -106,14 +106,13 @@ export default function ReportsPage() {
     <PageFrame title={reportData?.title || 'Reports'}>
       <div className="actions" style={{ marginBottom: '16px' }}>
         {REPORT_TYPES.map(([key, label]) => (
-          <Link key={key} to={`/admin/reports/${key}`}>
-            <button
-              type="button"
-              className={reportType === key ? undefined : 'btn-secondary'}
-              aria-current={reportType === key ? 'page' : undefined}
-            >
-              {label}
-            </button>
+          <Link
+            key={key}
+            to={`/admin/reports/${key}`}
+            className={reportType === key ? 'btn' : 'btn btn-secondary'}
+            aria-current={reportType === key ? 'page' : undefined}
+          >
+            {label}
           </Link>
         ))}
       </div>

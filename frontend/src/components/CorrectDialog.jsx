@@ -101,13 +101,14 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
   const pageErrors = collectPageErrors(action.errors, action.fieldErrors, [
     'reason',
     'note',
-    'item',
-    'quantity',
-    'date',
-    'vendor',
-    'invoice_no',
-    'mess',
-    'direction',
+    'replacement.item',
+    'replacement.quantity',
+    'replacement.date',
+    'replacement.vendor',
+    'replacement.invoice_no',
+    'replacement.mess',
+    'replacement.direction',
+    'replacement.reason',
   ]);
 
   return (
@@ -155,7 +156,7 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
                   </option>
                 ))}
               </select>
-              <FieldError messages={action.fieldErrors.item} />
+              <FieldError messages={action.fieldErrors['replacement.item']} />
             </label>
             <label>
               Quantity
@@ -166,7 +167,7 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
                 value={fields.quantity}
                 onChange={(e) => setFields({ ...fields, quantity: e.target.value })}
               />
-              <FieldError messages={action.fieldErrors.quantity} />
+              <FieldError messages={action.fieldErrors['replacement.quantity']} />
             </label>
             <label>
               Date
@@ -178,7 +179,7 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
                 value={fields.date}
                 onChange={(e) => setFields({ ...fields, date: e.target.value })}
               />
-              <FieldError messages={action.fieldErrors.date} />
+              <FieldError messages={action.fieldErrors['replacement.date']} />
             </label>
 
             {movement.type === 'RECEIPT' && (
@@ -195,7 +196,7 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
                       </option>
                     ))}
                   </select>
-                  <FieldError messages={action.fieldErrors.vendor} />
+                  <FieldError messages={action.fieldErrors['replacement.vendor']} />
                 </label>
                 <label>
                   Invoice number
@@ -205,7 +206,7 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
                     value={fields.invoice_no}
                     onChange={(e) => setFields({ ...fields, invoice_no: e.target.value })}
                   />
-                  <FieldError messages={action.fieldErrors.invoice_no} />
+                  <FieldError messages={action.fieldErrors['replacement.invoice_no']} />
                 </label>
               </>
             )}
@@ -223,7 +224,7 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
                     </option>
                   ))}
                 </select>
-                <FieldError messages={action.fieldErrors.mess} />
+                <FieldError messages={action.fieldErrors['replacement.mess']} />
               </label>
             )}
 
@@ -237,7 +238,7 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
                   <option value="INCREASE">Increase</option>
                   <option value="DECREASE">Decrease</option>
                 </select>
-                <FieldError messages={action.fieldErrors.direction} />
+                <FieldError messages={action.fieldErrors['replacement.direction']} />
               </label>
             )}
 
@@ -251,6 +252,7 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
                   value={fields.row_reason}
                   onChange={(e) => setFields({ ...fields, row_reason: e.target.value })}
                 />
+                <FieldError messages={action.fieldErrors['replacement.reason']} />
               </label>
             )}
           </div>

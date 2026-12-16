@@ -3,7 +3,7 @@ import { useAction } from '../../api/useAction.js';
 import { useApiGet } from '../../api/useApiGet.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import EntryRows from '../../components/EntryRows.jsx';
-import { ErrorList, FieldError, Notice } from '../../components/Messages.jsx';
+import { ErrorList, FieldError, LoadState, Notice } from '../../components/Messages.jsx';
 import PageFrame from '../../components/PageFrame.jsx';
 import { earliestDate, today } from '../../lib/dates.js';
 import { collectPageErrors } from '../../lib/errors.js';
@@ -105,62 +105,74 @@ export default function IssuePage({ embedded = false } = {}) {
   const mergedRowErrors = { ...action.rowErrors, ...localRowErrors };
   const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
 
+  const prereqError = messesState.error || itemsState.error || balancesState.error;
+
   const content = (
     <>
       <Notice>{notice}</Notice>
-      <form onSubmit={submit}>
-        <div className="form-grid">
-          <label>
-            Mess
-            <select required value={mess} onChange={(e) => setMess(e.target.value)}>
-              <option value="">Choose a mess</option>
-              {messes.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-            <FieldError messages={action.fieldErrors.mess} />
-          </label>
-          <label>
-            Date
-            <input
-              type="date"
-              min={earliestDate(user.role)}
-              max={today()}
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-            <FieldError messages={action.fieldErrors.date} />
-          </label>
-          <label>
-            Note {user.role === 'ADMIN' ? '(required if older than 3 days)' : '(optional)'}
-            <input
-              type="text"
-              maxLength={500}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-            <FieldError messages={action.fieldErrors.note} />
-          </label>
-        </div>
+      <LoadState
+        loading={false}
+        error={prereqError}
+        onRetry={() => {
+          messesState.reload();
+          itemsState.reload();
+          balancesState.reload();
+        }}
+      >
+        <form onSubmit={submit}>
+          <div className="form-grid">
+            <label>
+              Mess
+              <select required value={mess} onChange={(e) => setMess(e.target.value)}>
+                <option value="">Choose a mess</option>
+                {messes.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+              <FieldError messages={action.fieldErrors.mess} />
+            </label>
+            <label>
+              Date
+              <input
+                type="date"
+                min={earliestDate(user.role)}
+                max={today()}
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+              <FieldError messages={action.fieldErrors.date} />
+            </label>
+            <label>
+              Note {user.role === 'ADMIN' ? '(required if older than 3 days)' : '(optional)'}
+              <input
+                type="text"
+                maxLength={500}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <FieldError messages={action.fieldErrors.note} />
+            </label>
+          </div>
 
-        <EntryRows
-          rows={rows}
-          items={items}
-          stockMap={stockMap}
-          rowErrors={mergedRowErrors}
-          onChangeRow={changeRow}
-          onAddRow={addRow}
-          onRemoveRow={removeRow}
-        />
+          <EntryRows
+            rows={rows}
+            items={items}
+            stockMap={stockMap}
+            rowErrors={mergedRowErrors}
+            onChangeRow={changeRow}
+            onAddRow={addRow}
+            onRemoveRow={removeRow}
+          />
 
-        <ErrorList messages={pageErrors} />
-        <button type="submit" disabled={action.busy}>
-          Save issue
-        </button>
-      </form>
+          <ErrorList messages={pageErrors} />
+          <button type="submit" disabled={action.busy}>
+            Save issue
+          </button>
+        </form>
+      </LoadState>
     </>
   );
 
