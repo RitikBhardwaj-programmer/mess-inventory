@@ -65,6 +65,29 @@ def test_login_email_ignores_letter_case(api, admin_user):
     assert login(api, admin_user.email.upper()).status_code == 200
 
 
+# PostgreSQL's UPPER() turns these letters into S, I and K, but Python's lower() does not turn
+# them back. So such an address would reach the real account with a login limit of its own.
+@pytest.mark.parametrize(
+    "lookalike",
+    ["ſtore@nitsri.ac.in", "store@nitſri.ac.in", "store@nitsrı.ac.in"],
+)
+def test_login_refuses_a_lookalike_of_the_email(api, store_manager, lookalike):
+    response = login(api, lookalike)
+
+    assert response.status_code == 400
+    assert list(response.json()) == ["email"]
+    assert COOKIE not in response.cookies
+
+
+def test_a_refused_email_does_not_show_whether_the_account_exists(api, store_manager):
+    answers = [
+        login(api, email) for email in ("ſtore@nitsri.ac.in", "nobodyſ@nitsri.ac.in")
+    ]
+
+    assert [answer.status_code for answer in answers] == [400, 400]
+    assert answers[0].json() == answers[1].json() == login(api, "not an email").json()
+
+
 @pytest.mark.parametrize("password", [WRONG, PASSWORD.upper(), f"{PASSWORD} "])
 def test_wrong_password_is_rejected(api, admin_user, password):
     response = login(api, admin_user.email, password)

@@ -7,13 +7,15 @@ from django.db.models.functions import Lower
 
 
 def validate_email_domain(email):
-    """Exact match on the part after the last '@', ignoring case.
+    """Exact match on the part after the last '@', ignoring case, and only ASCII characters.
 
     `x@sub.nitsri.ac.in` and `x@nitsri.ac.in.evil.com` are rejected: no suffix or prefix
-    matching. As a field validator it covers the API and `createsuperuser`.
+    matching. PostgreSQL reads some other letters as ASCII ones when it ignores case (U+017F as
+    S), so an address with such a letter would be a second account for one login. As a field
+    validator it covers the API and `createsuperuser`.
     """
     _, at, domain = email.rpartition("@")
-    if not at or domain.lower() != settings.ALLOWED_EMAIL_DOMAIN:
+    if not at or domain.lower() != settings.ALLOWED_EMAIL_DOMAIN or not email.isascii():
         raise ValidationError(f"Use a college email address (@{settings.ALLOWED_EMAIL_DOMAIN}).")
 
 

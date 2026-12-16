@@ -138,9 +138,10 @@ def test_createsuperuser_makes_an_admin_who_can_use_the_api(monkeypatch, api):
 
 
 @pytest.mark.django_db
-def test_createsuperuser_refuses_another_email_domain(monkeypatch):
+@pytest.mark.parametrize("email", ["warden@gmail.com", f"mes\u017f@{DOMAIN}"])
+def test_createsuperuser_refuses_another_email_domain_and_lookalike_letters(monkeypatch, email):
     with pytest.raises(CommandError, match="college email"):
-        createsuperuser(monkeypatch, "warden@gmail.com")
+        createsuperuser(monkeypatch, email)
 
     assert not User.objects.exists()
 

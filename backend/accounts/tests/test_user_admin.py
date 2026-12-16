@@ -123,6 +123,8 @@ def test_temporary_passwords_differ(admin_api, store_manager):
         "asha@evilnitsri.ac.in",
         '"asha@nitsri.ac.in"@evil.com',
         "nitsri.ac.in",
+        # PostgreSQL reads this letter as an S: the login for `store@` would find two accounts.
+        "\u017ftore@nitsri.ac.in",
     ],
 )
 def test_only_the_college_domain_is_accepted(admin_api, email):

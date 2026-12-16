@@ -33,6 +33,14 @@ class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
     password = serializers.CharField(trim_whitespace=False, max_length=128)
 
+    def validate_email(self, value):
+        # The login limit counts per email with Python's lower(), but the account is found with
+        # PostgreSQL's UPPER(), which reads some other letters as ASCII ones (U+017F as S). No
+        # account has such an address, so it gets the same answer as any malformed one.
+        if not value.isascii():
+            raise serializers.ValidationError(self.fields["email"].error_messages["invalid"])
+        return value
+
 
 class ChangePasswordSerializer(serializers.Serializer):
     """Context `user` is the logged-in user."""
