@@ -198,4 +198,5 @@ again. College Helpdesk has the same limit.
   `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
 
 ## Next step
-Merge `feature/ledger`, then stage 5 (reports).
+Merge `feature/ledger`, then stage 5 (reports). [continue-v1.md](continue-v1.md) says how, for any
+coding agent, and links the detailed plans of stages 5 to 7.

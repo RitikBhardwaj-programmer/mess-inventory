@@ -36,6 +36,10 @@ Frontend: `react`, `react-router-dom`; dev: `vite`, `vitest`, `@testing-library/
 ## 3. Reuse from College Helpdesk (`C:\Users\DELL\college-helpdesk`)
 Copy and adapt, don't re-invent: split settings, JWT auth views and login rate limit, `get_queryset()` role filtering pattern, the NIT Srinagar styles (navy/white/green, self-hosted Poppins, contrast fixes), `render.yaml`, the SPA catch-all rule, and the gotchas in the vault note `Projects/College Helpdesk/Gotchas.md` (SPA catch-all for `/attachments/`-style paths, `NUM_PROXIES` on Render).
 
+Detailed plans for the remaining stages, usable by any coding agent: [continue-v1.md](continue-v1.md)
+(start here), [stage 5](stage-5-reports.md), [stage 6](stage-6-frontend.md), [stage 7](stage-7-hosting.md).
+Where they differ from the short list below, the detailed plan is right.
+
 ## 4. Stages (each ends with its tests green and a commit on its own `feature/` branch)
 1. **Scaffold**: git repo, Django project with split settings, `.env.example`, docker-compose Postgres (own host port, not 5432/5433), Vite React app with the NIT look, ruff/eslint, GitHub Actions CI (lint + tests).
 2. **Accounts + roles**: custom User, Admin-created accounts, forced password change, JWT login/refresh/logout, login rate limit, one active Store Manager rule, one active Mess Manager per mess rule. Tests: AC10 basis, AC6 basis.
@@ -43,7 +47,7 @@ Copy and adapt, don't re-invent: split settings, JWT auth views and login rate l
 4. **Stock ledger core** (the risky stage): `StockMovement`, the stock service, every flow in spec §6, dispute resolution (three outcomes, "Resolve as loss" in one transaction), Correct = reversal + new row, date rules, row locks. Tests: AC2–AC6, AC8, AC11, plus a concurrency test (two threads issue the last stock).
 5. **Reports + export**: admin dashboard data, issue / consumption / item-ledger / losses reports, filters, CSV + Excel + PDF with the header block from spec §7. Tests: AC7, AC9 (`manage.py seed_demo` data set).
 6. **Frontend**: login + password change, Admin (dashboard, masters, users, disputes, reports), Store Manager (receipt with "new item" inline, issue, returns, wastage, stock), Mess Manager (pending issues, daily consumption form, stock, return, wastage). Vitest for forms; manual browser check of all three roles.
-7. **Demo deploy**: Render free tier (web + free Postgres), `seed_demo` with 10 messes and realistic items, `check --deploy` clean, README (setup, demo logins, limits). Browser walkthrough of the live demo.
+7. **Demo deploy**: Render free web service + Neon free PostgreSQL (Render allows one free database per workspace, and College Helpdesk uses it), `seed_demo` with 10 messes and realistic items, `check --deploy` clean, README (setup, demo logins, limits). Browser walkthrough of the live demo.
 
 ## 5. Routing card
 | Phase | Agent | Model | Effort | Why |
@@ -71,7 +75,7 @@ Switch needed: stages 2 and 4 in a new session (opus/high), stages 1 and 7 in a 
 - **Wrong balances** (the worst bug class): all writes go through one service; invariant + concurrency tests; review at stage 4.
 - **Data leak between messes**: per-role querysets + AC6 tests.
 - **Adoption**: if consumption is not entered daily, reports go stale. The dashboard flags messes with no entry yesterday; the consumption form must take under 2 minutes.
-- **Free host limits**: Render free Postgres is deleted after 30 days and the app sleeps after 15 minutes. Demo data only.
+- **Free host limits**: the app sleeps after 15 minutes without visitors; the Neon free database has 1 GB. Demo data only.
 - **Real use** needs teacher / hostel office approval first.
 
 ## 8. Assumptions

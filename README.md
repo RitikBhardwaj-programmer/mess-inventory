@@ -5,6 +5,7 @@ Django + DRF + PostgreSQL + React (Vite).
 
 - Spec: [docs/specs/mess-inventory-spec.md](docs/specs/mess-inventory-spec.md)
 - Plan: [docs/plans/mess-inventory-plan.md](docs/plans/mess-inventory-plan.md)
+- Finish the remaining stages: [docs/plans/continue-v1.md](docs/plans/continue-v1.md)
 - Progress: [docs/plans/mess-inventory-state.md](docs/plans/mess-inventory-state.md)
 
 This is stage 4 of 7: login, the three roles, and the APIs for users, units, categories, items,
