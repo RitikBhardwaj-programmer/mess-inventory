@@ -8,9 +8,9 @@ Django + DRF + PostgreSQL + React (Vite).
 - Finish the remaining stages: [docs/plans/continue-v1.md](docs/plans/continue-v1.md)
 - Progress: [docs/plans/mess-inventory-state.md](docs/plans/mess-inventory-state.md)
 
-This is stage 4 of 7: login, the three roles, and the APIs for users, units, categories, items,
-messes, vendors and stock. There are no reports yet (stage 5), and the stock and user management
-screens come in stage 6.
+This is stage 5 of 7: login, the three roles, the APIs for users, catalog and stock, plus Admin
+reports, CSV/Excel/PDF exports and `seed_demo`. The stock, user management and report screens come
+in stage 6.
 
 ## Requirements
 
@@ -95,6 +95,26 @@ database trigger refuses it. The one exception is the status of an issue or a re
 adds a reversal and a new row. Write the ledger only through `backend/stock/services.py`. The
 endpoints and their roles are in
 [docs/plans/mess-inventory-state.md](docs/plans/mess-inventory-state.md).
+
+## Demo data (`seed_demo`)
+
+To populate an empty database with 10 demo messes, 4 vendors, 28 items across all categories,
+demo user accounts (`demo.admin@`, `demo.store@`, `demo.mess1@`..`demo.mess10@`) and 7 days of
+movements, set `DEMO_DATA=true` and the three password variables (`DEMO_ADMIN_PASSWORD`,
+`DEMO_STORE_PASSWORD`, `DEMO_MESS_PASSWORD`) in `.env` (or the shell), then run:
+
+```powershell
+backend\.venv\Scripts\python.exe backend\manage.py seed_demo
+```
+
+Never set `DEMO_DATA=true` on a production or real database. The command refuses to run without
+`DEMO_DATA=true` and does nothing if any stock movement already exists.
+
+## Known limits
+
+- PDF exports use ReportLab's built-in `Helvetica` font, which does not include Hindi/Devanagari
+  letters. Characters outside `cp1252` are replaced with `?` in PDFs; CSV and Excel exports keep
+  full UTF-8 text.
 
 ## Checks
 

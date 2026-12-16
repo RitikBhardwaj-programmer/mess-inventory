@@ -1,6 +1,6 @@
 # Mess Inventory: state
 
-Last updated: 2026-12-16 (stage 4, after the review of stages 2 to 4 and the M4 decision).
+Last updated: 2026-12-16 (stage 5: reports, exports and demo data).
 
 ## Done
 - Stage 1, on `main`: spec, plan, Django skeleton with split settings, `/api/health/`, Postgres
@@ -10,8 +10,10 @@ Last updated: 2026-12-16 (stage 4, after the review of stages 2 to 4 and the M4 
 - Stage 3, on `main`: API for units,
   categories, items, messes and vendors, default units and categories, audit log
   (`CatalogEvent`). Antigravity wrote the code; Claude tested, reviewed and corrected it.
-- Stage 4, on `feature/ledger` (not merged): the stock ledger, its service and API, and the two
-  catalog checks that stage 3 left open.
+- Stage 4, on `main`: the stock ledger, its service and API, and the two
+  catalog checks that stage 3 left open (merged from `feature/ledger`).
+- Stage 5, on `feature/reports`: Admin dashboard API, five report endpoints with CSV, Excel and PDF
+  exports, and `manage.py seed_demo`.
 
 ## Stock API (stage 4)
 All paths start with `/api/stock/`. A = Admin, S = Store Manager, M = Mess Manager. A wrong role
@@ -54,6 +56,36 @@ gets 403; a row or mess that the user cannot see gives 404.
 - An error in a row is `{"rows": {"<index>": {"<field>": ["..."]}}}`.
 - For the reports, use `stock.services.effect_on(location)`: it is the one definition of what a
   row does to a balance. `balances(location)` gives all items at once.
+
+## Reports API (stage 5)
+All paths start with `/api/reports/` and require `ADMIN` (other roles get 403; anonymous gets 401).
+
+| Method and path | Query parameters | Notes |
+| --- | --- | --- |
+| GET `dashboard/` | none | Store stock, low stock count, pending/disputed queues, messes missing yesterday's consumption |
+| GET `issues/` | `date_from`, `date_to`, `mess`, `item`, `category`, `export` | Pending + accepted issues in force; note counts disputed issues in force |
+| GET `consumption/` | `date_from`, `date_to`, `mess`, `item`, `category`, `export` | `CONSUME` rows in force, item × mess matrix |
+| GET `issued-vs-consumed/` | `date_from`, `date_to`, `mess`, `item`, `category`, `export` | Per mess + item: `issued`, `returned`, `consumed`, `wasted`, `difference` |
+| GET `item-ledger/` | `date_from`, `date_to`, `item` (req), `location` (req: `store` or mess id), `export` | Opening balance, rows with non-zero `effect_on(location)`, closing balance, `has_negative_day` |
+| GET `losses/` | `date_from`, `date_to`, `location`, `item`, `category`, `export` | Two sections: totals by normalised reason + item, then all `WASTE` rows |
+
+- `date_from` and `date_to` are required on all five report endpoints; `date_from > date_to` or range `> 366` days returns 400.
+- `export=csv|xlsx|pdf` downloads a file (`Cache-Control: no-store`, `Content-Disposition: attachment; filename="<slug>_<date_from>_<date_to>.<ext>"`). Any other value returns 400.
+- Report JSON shape:
+  `{"title", "date_from", "date_to", "filters": [{"label", "value"}], "notes": [...], "sections": [{"title", "columns": [{"key", "label", "kind"}], "rows": [{...}]}]}`
+  (`item-ledger/` also includes `"has_negative_day": true|false`). `kind` is `"text"`, `"date"` (`YYYY-MM-DD` or `null`), or `"quantity"` (3-decimal string or `null`).
+- Dashboard JSON shape:
+  `{"store_stock": [{"item", "item_name", "unit_code", "balance", "reorder_level", "is_low"}], "low_stock_count", "pending_issues": {"count", "oldest": [...]}, "disputed": {"count", "oldest": [...]}, "pending_returns": {"count", "oldest": [...]}, "messes_without_consumption_yesterday": [{"id", "name"}]}`.
+
+## Stage 5 verification (2026-12-16)
+Passed: 579 backend tests (99% coverage), `ruff check .`, `ruff format --check .`, and
+`makemigrations --check --dry-run`. Inspected a generated Excel workbook
+(`sample-issue-report.xlsx`) and a 4-page landscape PDF (`sample-issue-report.pdf`) with repeating
+table headers, page footers, and sign-off lines.
+
+Acceptance criteria: AC7, AC9 and AC10 (for reports) are met.
+
+**Not verified:** reports and exports triggered from the browser UI (stage 6), `seed_demo` on a live Render database (stage 7), and CI (no GitHub repository yet).
 
 ## Stage 4 verification (2026-12-16)
 Passed: 485 backend tests (99% coverage), ruff, no missing migrations, and the migration of the
@@ -189,14 +221,15 @@ Each refresh replaces the cookie and ends the old refresh token. If two tabs ref
 moment (for example when the browser restores its tabs), one can fail and the user must log in
 again. College Helpdesk has the same limit.
 
+The built-in PDF font (Helvetica) lacks non-Latin characters such as Hindi/Devanagari; characters
+outside `cp1252` are replaced with `?` in PDF exports (CSV and Excel preserve full UTF-8).
+
 ## Left for later stages
-- Stage 5: a back-dated entry can make the running balance by date in the item ledger go below
-  zero, although the current balance cannot. The stock check looks at the current balance only.
 - Stage 7: SPA catch-all, serving `frontend/dist`, `render.yaml`, a WSGI server (`gunicorn` is not
   in the approved dependency list, so it needs approval). Set `NUM_PROXIES` on Render from a
   real request with a known address, not by assumption: the College Helpdesk demo saw 3 entries in
   `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
 
 ## Next step
-Merge `feature/ledger`, then stage 5 (reports). [continue-v1.md](continue-v1.md) says how, for any
-coding agent, and links the detailed plans of stages 5 to 7.
+Review and merge `feature/reports` into `main`, then start stage 6 (frontend, parts 6a to 6d) on
+`feature/frontend`. [continue-v1.md](continue-v1.md) says how.
