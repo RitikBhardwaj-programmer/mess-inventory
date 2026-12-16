@@ -59,7 +59,14 @@ export function AuthProvider({ client: givenClient, children }) {
   );
 
   const value = useMemo(
-    () => ({ ...state, login, logout, changePassword, api: client.request }),
+    () => ({
+      ...state,
+      login,
+      logout,
+      changePassword,
+      api: client.request,
+      download: client.download,
+    }),
     [state, login, logout, changePassword, client],
   );
 

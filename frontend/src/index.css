@@ -403,3 +403,286 @@ th {
     padding: var(--space-4);
   }
 }
+
+/* ----- Navigation ----- */
+
+.site-nav {
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+}
+
+.site-nav-inner {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  text-decoration: none;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--navy);
+  border: 1px solid transparent;
+}
+
+.nav-link:hover {
+  background: var(--surface);
+  color: var(--navy);
+}
+
+.nav-link.active,
+.nav-link[aria-current='page'] {
+  background: var(--navy);
+  color: var(--white);
+}
+
+/* ----- Secondary & danger buttons, inline field errors ----- */
+
+.btn-secondary {
+  background: var(--white);
+  color: var(--navy);
+  border-color: var(--navy);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--white);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #911b12;
+}
+
+.field-error {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--danger);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+label > input,
+label > select,
+label > textarea {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-1);
+}
+
+label > input[type='checkbox'] {
+  display: inline-block;
+  width: auto;
+  min-height: 20px;
+  margin-right: var(--space-2);
+  vertical-align: middle;
+}
+
+/* ----- Grids, filters, actions, cards ----- */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+  margin-bottom: var(--space-4);
+}
+
+.filters-bar label {
+  min-width: 10rem;
+  flex: 1 1 11rem;
+  margin-bottom: 0;
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.section-head,
+.row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 var(--space-3);
+}
+
+.section-head h2,
+.row-head h2 {
+  margin: 0;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.stat-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  background: var(--surface);
+}
+
+.stat-value {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+/* ----- Stock entry rows ----- */
+
+.row-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--surface);
+}
+
+.row-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-3);
+}
+
+.row-fields label {
+  margin-bottom: 0;
+  font-weight: 500;
+}
+
+.row-remove {
+  margin-top: var(--space-2);
+}
+
+/* ----- Tables, numbers, status badges, pager ----- */
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.badge-pending {
+  border-color: var(--navy);
+  background: #edf2fb;
+  color: var(--navy);
+}
+
+.badge-accepted {
+  border-color: var(--green-ink);
+  background: var(--tint-green);
+  color: var(--green-ink);
+}
+
+.badge-disputed {
+  border-color: var(--danger);
+  background: var(--tint-red);
+  color: var(--danger);
+}
+
+.badge-cancelled {
+  border-color: var(--muted);
+  background: var(--disabled-bg);
+  color: var(--muted);
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+/* ----- Dialogs ----- */
+
+.app-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-5);
+  box-shadow: 0 8px 24px rgb(15 33 68 / 22%);
+}
+
+.app-dialog::backdrop {
+  background: rgb(15 33 68 / 45%);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.dialog-head h2 {
+  margin: 0;
+}
+
+.temp-password-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  font-family: monospace;
+  font-size: 18px;
+  font-weight: 600;
+  word-break: break-all;
+  margin-bottom: var(--space-3);
+}
+
+.consume-line {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+@media (max-width: 40rem) {
+  .consume-line {
+    grid-template-columns: 1fr;
+  }
+}

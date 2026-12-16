@@ -172,3 +172,23 @@ describe('errorMessages', () => {
     ]);
   });
 });
+
+describe('download', () => {
+  test('sends Authorization, refreshes on 401 and reads filename', async () => {
+    const { client, fetchImpl } = await loggedInClient({
+      '/api/reports/issues/?export=csv': (init) =>
+        init.headers.Authorization === 'Bearer A2'
+          ? new Response('col1\n1\n', {
+              status: 200,
+              headers: { 'Content-Disposition': 'attachment; filename="issue-report.csv"' },
+            })
+          : json(401, { detail: 'expired' }),
+      [REFRESH]: () => json(200, { access: 'A2', user: USER }),
+    });
+
+    const result = await client.download('/api/reports/issues/?export=csv');
+    expect(result.filename).toBe('issue-report.csv');
+    expect(result.blob).toBeInstanceOf(Blob);
+    expect(calls(fetchImpl, REFRESH)).toHaveLength(1);
+  });
+});

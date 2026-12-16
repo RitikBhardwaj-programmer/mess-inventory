@@ -2,14 +2,41 @@ export function ErrorList({ messages }) {
   if (!messages || messages.length === 0) return null;
   return (
     <ul role="alert">
-      {messages.map((message) => (
-        <li key={message}>{message}</li>
+      {messages.map((message, index) => (
+        <li key={`${index}:${message}`}>{message}</li>
       ))}
     </ul>
+  );
+}
+
+export function FieldError({ messages }) {
+  if (!messages || messages.length === 0) return null;
+  return (
+    <span className="field-error" role="alert">
+      {messages.join(' ')}
+    </span>
   );
 }
 
 export function Notice({ children }) {
   if (!children) return null;
   return <p role="status">{children}</p>;
+}
+
+export function LoadState({ loading, error, onRetry, empty, emptyText, children }) {
+  if (loading) return <p>Loading...</p>;
+  if (error) {
+    return (
+      <div role="alert">
+        <p>{error.message || 'Could not load data.'}</p>
+        {onRetry && (
+          <button type="button" className="btn-secondary" onClick={onRetry}>
+            Try again
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (empty) return <p className="meta">{emptyText || 'Nothing to show.'}</p>;
+  return children;
 }

@@ -13,9 +13,16 @@ export default [
       parserOptions: { ecmaFeatures: { jsx: true } },
       // Browser globals in use. Add a name here when `no-undef` reports a real browser API.
       globals: {
+        Blob: 'readonly',
+        URL: 'readonly',
+        URLSearchParams: 'readonly',
+        clearTimeout: 'readonly',
+        crypto: 'readonly',
         document: 'readonly',
         fetch: 'readonly',
+        navigator: 'readonly',
         Response: 'readonly',
+        setTimeout: 'readonly',
       },
     },
   },

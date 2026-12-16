@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ROLES, useAuth } from '../auth/AuthContext.jsx';
 import { ErrorList } from './Messages.jsx';
+import Nav from './Nav.jsx';
 
 function UserBar({ onError }) {
   const { user, logout } = useAuth();
@@ -68,6 +69,7 @@ export default function PageFrame({ title, narrow = false, children }) {
             </div>
           </div>
         </div>
+        <Nav />
       </header>
       <main id="main" tabIndex={-1}>
         <ErrorList messages={logoutErrors} />

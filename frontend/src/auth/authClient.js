@@ -118,6 +118,27 @@ export function createAuthClient({ fetchImpl = (...args) => fetch(...args) } = {
     return data;
   }
 
+  // Authenticated file download (CSV, Excel, PDF) with the same 401 refresh retry as `request()`.
+  async function download(path) {
+    const attempt = () =>
+      fetchImpl(path, withAccessToken({ method: 'GET', credentials: 'same-origin' }));
+    const senderId = userId;
+    let response = await attempt();
+    if (response.status === 401) {
+      const user = await refresh();
+      if (onSessionChange) onSessionChange(user);
+      if (user && user.id === senderId) response = await attempt();
+    }
+    if (!response.ok) {
+      const data = await readBody(response);
+      throw new ApiError(response.status, data);
+    }
+    const blob = await response.blob();
+    const header = response.headers?.get?.('Content-Disposition') || '';
+    const match = /filename="([^"]+)"/.exec(header);
+    return { blob, filename: match ? match[1] : 'report' };
+  }
+
   // The server ends every old session, this one too, and answers with a new one.
   async function changePassword(currentPassword, newPassword) {
     return startSession(
@@ -133,6 +154,7 @@ export function createAuthClient({ fetchImpl = (...args) => fetch(...args) } = {
     refresh,
     logout,
     request,
+    download,
     changePassword,
     hasAccessToken: () => accessToken !== null,
     // Called with the user, or null, when a request had to refresh the session.
