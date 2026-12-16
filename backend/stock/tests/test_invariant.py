@@ -71,6 +71,8 @@ class Game:
     def __init__(self, seed, clients, vendor, items, messes):
         self.random = random.Random(seed)  # noqa: S311 - repeatable, not secret.
         self.clients, self.vendor, self.items, self.messes = clients, vendor, items, messes
+        # The columns that accepted corrections really changed.
+        self.changed = Counter()
 
     def rows(self, **fields):
         items = self.random.sample(self.items, self.random.randint(1, len(self.items)))
@@ -155,15 +157,35 @@ class Game:
         return self.answer("RETURN", "DISPUTED", ["resolve-cancel", "resolve-confirm"], "admin")
 
     def correct(self):
-        # The type first: otherwise the rare types would hardly ever be corrected.
-        type_ = self.random.choice(["RECEIPT", "ISSUE", "RETURN", "CONSUME", "WASTE", "ADJUST"])
-        pk = self.any_row(type=type_)
+        # The type first: otherwise the rare types would hardly ever be corrected. Issues and
+        # adjustments more often: each has a field that only it can change.
+        types = ["RECEIPT", "RETURN", "CONSUME", "WASTE", *["ISSUE", "ADJUST"] * 2]
+        type_ = self.random.choice(types)
+        # A row that is already corrected would always be refused (see AC8).
+        pk = self.any_row(type=type_, reversal__isnull=True)
         if pk is None:
             return None
-        quantity = str(self.random.randint(1, 30))
-        replacement = self.random.choice([None, {"quantity": quantity}])
-        body = correction(replacement=replacement)
-        return post(self.clients["admin"], f"{MOVEMENTS}{pk}/correct/", body)
+        options = {
+            "quantity": str(self.random.randint(1, 30)),
+            "item": self.random.choice(self.items).pk,
+            "date": self.date(),
+        }
+        if type_ == "ISSUE":
+            options["mess"] = self.random.choice(self.messes).pk
+        if type_ == "ADJUST":
+            options["direction"] = self.random.choice(["INCREASE", "DECREASE"])
+        # No field at all: only reverse.
+        fields = self.random.sample(sorted(options), self.random.randint(0, len(options)))
+        body = correction(replacement={name: options[name] for name in fields} or None)
+        response = post(self.clients["admin"], f"{MOVEMENTS}{pk}/correct/", body)
+        if response.status_code == 201:
+            old = StockMovement.objects.values().get(pk=pk)
+            for new in StockMovement.objects.filter(
+                pk__in=[row["id"] for row in response.json()["movements"][1:]]
+            ).values():
+                columns = ("item_id", "quantity", "mess_id", "date", "direction")
+                self.changed.update(name for name in columns if new[name] != old[name])
+        return response
 
 
 OPERATIONS = [
@@ -206,12 +228,18 @@ def check(items, messes, one_by_one=False):
     return expected
 
 
+def check_one_consumption_per_date():
+    in_force = StockMovement.objects.filter(type="CONSUME", reversal__isnull=True)
+    keys = list(in_force.values_list("mess", "item", "date"))
+    assert len(keys) == len(set(keys))
+
+
 def test_balances_match_an_independent_sum_after_random_operations(
     admin, store, mess, other_mess, mess_a, mess_b, vendor, rice, dal, eggs
 ):
     items, messes = [rice, dal, eggs], [mess_a, mess_b]
     clients = {"admin": admin, "store": store, mess_a.pk: mess, mess_b.pk: other_mess}
-    done = Counter()
+    done, changed = Counter(), Counter()
 
     for seed in range(SEEDS):
         game = Game(seed, clients, vendor, items, messes)
@@ -230,9 +258,12 @@ def test_balances_match_an_independent_sum_after_random_operations(
                 done[operation] += 1
             before = after
         check(items, messes, one_by_one=True)
+        check_one_consumption_per_date()
+        changed += game.changed
 
     # The test is only worth something if every kind of operation really happened.
     assert set(OPERATIONS) | {"refused"} == set(done), done
+    assert set(changed) == {"item_id", "quantity", "mess_id", "date", "direction"}, changed
     reversed_types = set(
         StockMovement.objects.filter(type="REVERSAL").values_list("reverses__type", flat=True)
     )

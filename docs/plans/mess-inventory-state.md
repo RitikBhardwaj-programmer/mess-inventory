@@ -1,6 +1,6 @@
 # Mess Inventory: state
 
-Last updated: 2026-12-16 (stage 4).
+Last updated: 2026-12-16 (stage 4, after the review of stages 2 to 4).
 
 ## Done
 - Stage 1, on `main`: spec, plan, Django skeleton with split settings, `/api/health/`, Postgres
@@ -44,6 +44,8 @@ gets 403; a row or mess that the user cannot see gives 404.
   `note`, `rows` (1 to 200 of `{"item", "quantity"}`).
 - New entries, `resolve-loss` and `correct` answer 201 with `{"movements": [...]}`. The same
   `request_id` with the same content answers 200 with the first rows. With other content it is 400.
+  The mess of the user is part of the content: a repeat after a move to another mess is 400.
+- `correct` checks the role (403) and the fields in `replacement` (400) before it looks up any id.
 - An error in a row is `{"rows": {"<index>": {"<field>": ["..."]}}}`.
 - For the reports, use `stock.services.effect_on(location)`: it is the one definition of what a
   row does to a balance. `balances(location)` gives all items at once.
@@ -59,7 +61,33 @@ every stock endpoint; stage 5 must hold them for the reports, and stage 6 for th
 needs the receipt form (stage 6). AC7 and AC9 belong to stage 5.
 
 **Not verified:** the API from a browser (no screens yet), speed with a large ledger, and CI (no
-GitHub repository yet). The independent review of stages 2 to 4 is still to come.
+GitHub repository yet).
+
+## Independent review of stages 2 to 4 (2026-12-16)
+Fixed on `feature/ledger`, each with a test that failed before the fix:
+
+| Finding | Fix |
+| --- | --- |
+| M1 Look-alike letters in an email went around the login limit | Non-ASCII emails are refused (400) at login and for new accounts |
+| M2 Deadlock (500) between a user change and another write | `lock_user` locks with `no_key=True`; users are in the lock order |
+| M3 An active Mess Manager on an inactive mess | Create, move and activate lock the mess and check it again |
+| L1 A repeated UUID showed rows of the old mess | The location is part of the compared content |
+| L2 `1e999` as an id gave 500, and 3.9 was read as 3 | `config.fields.IdField` |
+| L3 Deeply nested JSON gave 500 | `config.parsers.SafeJSONParser` |
+| L4 A unit with a too long normalised key gave 500 | Length check on the key in `catalog/services.py` |
+| L5 A correction showed whether an id exists | Role and field checks before the id lookup |
+
+Test gaps closed:
+- Two-connection tests: an issue or receipt against switching off the mess or vendor, and a new,
+  moved or activated manager against switching off the mess. Each lock and check was removed once
+  (10 removals), and each time the matching tests failed.
+- The random ledger test now also corrects the item, mess, date and direction.
+
+Passed after the fixes: 531 backend tests (99% coverage), ruff, no missing migrations.
+
+**Open, the user must decide (M4):** an accepted issue cannot be corrected once the mess has used
+part of it, because the replacement starts as pending. Example: 40 accepted, 1 eaten, then a
+correction from 40 to 39 is refused.
 
 ## Stage 3 verification (2026-12-15)
 Passed: 263 backend tests (99% coverage), ruff, no missing migrations, and the upgrade of the local
@@ -103,6 +131,8 @@ Nothing.
   most 15 minutes, as in College Helpdesk.
 - The forced password change is in the default authentication class. A view opts out with
   `allow_temporary_password = True`.
+- The API reads JSON bodies only (415 for a form). Use `IdField` for every foreign key input: it
+  takes an integer or a string of digits.
 - An email cannot change after creation. An Admin changes their own password on the change password
   page, not with the reset endpoint.
 - A role change must send `mess` too: `null` for a role without a mess.
@@ -120,7 +150,9 @@ Nothing.
   - A database trigger refuses every change of a movement except the allowed status steps. Tests
     and `seed_demo` can empty the table only with TRUNCATE (`manage.py flush`).
   - Every stock write locks in this order: request UUID, mess or vendor, items by id, movement,
-    units by id. New code must keep it.
+    units by id. A user change locks the active Admins by id, then the user, then the mess. New
+    code must keep both. Lock users, messes and vendors with `no_key=True`: a plain lock also
+    blocks the foreign key checks of other writes, and that can end in a deadlock.
   - The Admin can make every kind of entry, because only the Admin can enter an old date (AC11).
     Accept and dispute belong to the receiving manager only.
   - Correct: the Store Manager corrects store receipts, wastage and adjustments; a Mess Manager
@@ -140,10 +172,12 @@ moment (for example when the browser restores its tabs), one can fail and the us
 again. College Helpdesk has the same limit.
 
 ## Left for later stages
+- Stage 5: a back-dated entry can make the running balance by date in the item ledger go below
+  zero, although the current balance cannot. The stock check looks at the current balance only.
 - Stage 7: SPA catch-all, serving `frontend/dist`, `render.yaml`, a WSGI server (`gunicorn` is not
   in the approved dependency list, so it needs approval). Set `NUM_PROXIES` on Render from a
   real request with a known address, not by assumption: the College Helpdesk demo saw 3 entries in
   `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
 
 ## Next step
-Independent review of stages 2 to 4, then merge `feature/ledger`, then stage 5 (reports).
+The user decides M4 (see the review above). Then merge `feature/ledger`, then stage 5 (reports).

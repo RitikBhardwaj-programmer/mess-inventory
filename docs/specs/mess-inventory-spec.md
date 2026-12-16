@@ -76,7 +76,7 @@ There is exactly one active Store Manager. Each mess has exactly one active Mess
 ## 8. Rules and edge cases
 - Quantities: > 0. Whole numbers for units with `allows_decimal = false`.
 - Dates: never in the future. A Store Manager or Mess Manager can back-date an entry by at most 3 days (today and the 3 days before). Only the Admin can enter an older date, and the note is then required.
-- An inactive item, mess or vendor stays in history and reports but is missing from new-entry forms.
+- An inactive item, mess or vendor stays in history and reports but is missing from new-entry forms. Exception: remaining stock can still be used up. An inactive item cannot be received or issued, but its remaining stock can be consumed, wasted, returned or adjusted. The Admin can do the same for the remaining stock of an inactive mess.
 - Two writes take the last 10 kg at the same time (e.g. a double-clicked Save, or the Admin's loss resolution while the Store Manager issues): the second request fails (row lock on the stock check).
 - Every write records who did it and when. Ledger rows have no edit or delete endpoint, even for an admin.
 
