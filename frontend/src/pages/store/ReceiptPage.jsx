@@ -24,14 +24,12 @@ export default function ReceiptPage({ embedded = false } = {}) {
   const saveAction = useAction();
   const newItemAction = useAction();
 
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [vendor, setVendor] = useState('');
   const [date, setDate] = useState(() => today());
   const [invoiceNo, setInvoiceNo] = useState('');
   const [note, setNote] = useState('');
   const [rows, setRows] = useState(() => [blankRow(1)]);
   const [nextKey, setNextKey] = useState(2);
-  const [localRowErrors, setLocalRowErrors] = useState({});
   const [notice, setNotice] = useState('');
 
   const [newItemOpen, setNewItemOpen] = useState(false);
@@ -53,12 +51,7 @@ export default function ReceiptPage({ embedded = false } = {}) {
 
   function changeRow(idx, patch) {
     setRows((old) => old.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
-    setLocalRowErrors((old) => {
-      if (!old[idx]) return old;
-      const copy = { ...old };
-      delete copy[idx];
-      return copy;
-    });
+    saveAction.clearRow(idx);
   }
 
   function addRow() {
@@ -68,6 +61,7 @@ export default function ReceiptPage({ embedded = false } = {}) {
 
   function removeRow(idx) {
     setRows((old) => (old.length <= 1 ? old : old.filter((_, i) => i !== idx)));
+    saveAction.removeRow(idx);
   }
 
   function openNewItem() {
@@ -129,17 +123,16 @@ export default function ReceiptPage({ embedded = false } = {}) {
       if (Object.keys(err).length > 0) clientErrors[idx] = err;
     });
     if (Object.keys(clientErrors).length > 0) {
-      setLocalRowErrors(clientErrors);
+      saveAction.showRowErrors(clientErrors);
       return;
     }
-    setLocalRowErrors({});
 
     let saved = null;
     const ok = await saveAction.run(async () => {
       saved = await api('/api/stock/receipts/', {
         method: 'POST',
         body: {
-          request_id: requestId,
+          request_id: saveAction.requestId(),
           vendor: Number(vendor),
           date,
           invoice_no: invoiceNo.trim(),
@@ -150,7 +143,6 @@ export default function ReceiptPage({ embedded = false } = {}) {
     });
 
     if (ok && saved) {
-      setRequestId(crypto.randomUUID());
       setInvoiceNo('');
       setNote('');
       setRows([blankRow(nextKey)]);
@@ -159,7 +151,6 @@ export default function ReceiptPage({ embedded = false } = {}) {
     }
   }
 
-  const mergedRowErrors = { ...saveAction.rowErrors, ...localRowErrors };
   const pageErrors = collectPageErrors(saveAction.errors, saveAction.fieldErrors, [
     'vendor',
     'date',
@@ -234,7 +225,8 @@ export default function ReceiptPage({ embedded = false } = {}) {
           <EntryRows
             rows={rows}
             items={items}
-            rowErrors={mergedRowErrors}
+            rowErrors={saveAction.rowErrors}
+            busy={saveAction.busy}
             onChangeRow={changeRow}
             onAddRow={addRow}
             onRemoveRow={removeRow}

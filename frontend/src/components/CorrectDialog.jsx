@@ -28,7 +28,6 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
   const vendorsState = useApiGet(open && movement?.type === 'RECEIPT' ? '/api/vendors/' : null);
   const messesState = useApiGet(open && movement?.type === 'ISSUE' ? '/api/messes/' : null);
 
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [mode, setMode] = useState('change');
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
@@ -84,7 +83,7 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
       result = await api(`/api/stock/movements/${movement.id}/correct/`, {
         method: 'POST',
         body: {
-          request_id: requestId,
+          request_id: action.requestId(),
           reason: reason.trim(),
           note: note.trim(),
           replacement,
@@ -93,7 +92,6 @@ export default function CorrectDialog({ open, movement, onClose, onSaved }) {
     });
 
     if (ok && result) {
-      setRequestId(crypto.randomUUID());
       onSaved(result.movements);
     }
   }

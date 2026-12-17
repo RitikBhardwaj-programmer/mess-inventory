@@ -30,7 +30,6 @@ export default function DisputesPage() {
   const [note, setNote] = useState('');
   const [receivedQty, setReceivedQty] = useState('');
   const [qtyError, setQtyError] = useState('');
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [notice, setNotice] = useState('');
 
   function openAction(row, mode) {
@@ -59,14 +58,13 @@ export default function DisputesPage() {
         saved = await api(`/api/stock/issues/${row.id}/resolve-loss/`, {
           method: 'POST',
           body: {
-            request_id: requestId,
+            request_id: action.requestId(),
             received_quantity: receivedQty.trim(),
             note: note.trim(),
           },
         });
       });
       if (ok && saved) {
-        setRequestId(crypto.randomUUID());
         setSelected(null);
         setNotice(`Resolved issue #${row.id} as loss in transit.`);
         state.reload();

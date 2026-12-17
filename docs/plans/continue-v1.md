@@ -1,5 +1,9 @@
 # Finish v1: how to continue with any coding agent
 
+> **Done on 2026-12-16:** the code of stages 4 to 7 is on `main`. Only the hosting steps are left:
+> see "Next step" in [mess-inventory-state.md](mess-inventory-state.md). The text below is kept as a
+> record, and its section "Rules for the agent" still applies to new work.
+
 Written 2026-12-16. Use this when Claude is not available. It needs no chat history.
 
 ## Where the project stands

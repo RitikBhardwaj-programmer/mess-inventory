@@ -1,3 +1,5 @@
+import { errorMessages } from '../lib/errors.js';
+
 export function ErrorList({ messages }) {
   if (!messages || messages.length === 0) return null;
   return (
@@ -28,7 +30,9 @@ export function LoadState({ loading, error, onRetry, empty, emptyText, children 
   if (error) {
     return (
       <div role="alert">
-        <p>{error.message || 'Could not load data.'}</p>
+        {errorMessages(error).map((message, index) => (
+          <p key={index}>{message}</p>
+        ))}
         {onRetry && (
           <button type="button" className="btn-secondary" onClick={onRetry}>
             Try again

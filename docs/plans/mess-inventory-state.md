@@ -1,6 +1,6 @@
 # Mess Inventory: state
 
-Last updated: 2026-12-16 (stage 7 code ready on `feature/demo-deploy`).
+Last updated: 2026-12-17 (all v1 code is on `main`; small screen fixes on `fix/ui-review`).
 
 ## Done
 - Stage 1, on `main`: spec, plan, Django skeleton with split settings, `/api/health/`, Postgres
@@ -17,10 +17,13 @@ Last updated: 2026-12-16 (stage 7 code ready on `feature/demo-deploy`).
 - Stage 6, on `main`: shared API/date/quantity/error helpers, navigation, Admin master data
   and users, Store Manager screens, Mess Manager screens, Admin dashboard, disputes, entries,
   and reports with authenticated file downloads (merged from `feature/frontend`).
-- Stage 7, on `feature/demo-deploy`: `gunicorn>=27.0,<28.0` in `requirements.txt`, `FRONTEND_DIST`
+- Stage 7 code, on `main`: `gunicorn>=27.0,<28.0` in `requirements.txt`, `FRONTEND_DIST`
   and optional `POSTGRES_SSLMODE` in `base.py`, Render `prod.py` (`RENDER_EXTERNAL_HOSTNAME`,
   `RENDER_EXTERNAL_URL`, `WHITENOISE_ROOT`, `connect_timeout=10`), SPA `spa()` catch-all route,
-  `render.yaml`, `.env.example`, `README.md`, and `config/tests/test_prod.py`.
+  `render.yaml`, `.env.example`, `README.md`, and `config/tests/test_prod.py`. The start steps
+  were run on Linux in Docker with an empty database.
+- Review fixes, on `fix/ui-review`: `useAction` owns the request ID and the row errors of a form,
+  `useApiGet(path, { allPages: true })` reads a complete list, and `LoadState` shows field errors.
 
 ## Stock API (stage 4)
 All paths start with `/api/stock/`. A = Admin, S = Store Manager, M = Mess Manager. A wrong role
@@ -254,12 +257,9 @@ The built-in PDF font (Helvetica) lacks non-Latin characters such as Hindi/Devan
 outside `cp1252` are replaced with `?` in PDF exports (CSV and Excel preserve full UTF-8).
 
 ## Left for later stages
-- Stage 7: SPA catch-all, serving `frontend/dist`, `render.yaml`, a WSGI server (`gunicorn` is not
-  in the approved dependency list, so it needs approval). Set `NUM_PROXIES` on Render from a
-  real request with a known address, not by assumption: the College Helpdesk demo saw 3 entries in
+- Stage 7, live part: set `NUM_PROXIES` on Render from a real request with a known address, not by assumption: the College Helpdesk demo saw 3 entries in
   `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
 
 ## Next step
-Create the private GitHub repository (`gh repo create`), push `main` after merging
-`feature/demo-deploy`, verify green CI, create the Neon PostgreSQL 16 project and Render
+Merge `fix/ui-review`, create the private GitHub repository (`gh repo create`), push `main`, verify green CI, create the Neon PostgreSQL 16 project and Render
 Blueprint, and complete Part 4 live checks in [stage-7-hosting.md](stage-7-hosting.md).

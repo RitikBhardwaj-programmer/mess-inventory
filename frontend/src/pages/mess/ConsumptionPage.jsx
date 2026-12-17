@@ -32,7 +32,6 @@ export default function ConsumptionPage({ embedded = false } = {}) {
   const [quantities, setQuantities] = useState({});
   const [localItemErrors, setLocalItemErrors] = useState({});
   const [sentItemIds, setSentItemIds] = useState([]);
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [correctTarget, setCorrectTarget] = useState(null);
   const [notice, setNotice] = useState('');
 
@@ -43,6 +42,7 @@ export default function ConsumptionPage({ embedded = false } = {}) {
   if (isAdmin && messId) consumeParams.set('mess', messId);
   const existingState = useApiGet(
     messId ? `/api/stock/movements/?${consumeParams.toString()}` : null,
+    { allPages: true },
   );
 
   const action = useAction();
@@ -100,6 +100,7 @@ export default function ConsumptionPage({ embedded = false } = {}) {
       delete copy[itemId];
       return copy;
     });
+    action.clearRow(sentItemIds.indexOf(itemId));
   }
 
   async function submit(event) {
@@ -135,7 +136,7 @@ export default function ConsumptionPage({ embedded = false } = {}) {
 
     setSentItemIds(toSend.map((r) => r.item));
     const body = {
-      request_id: requestId,
+      request_id: action.requestId(),
       date,
       note: note.trim(),
       rows: toSend,
@@ -148,7 +149,6 @@ export default function ConsumptionPage({ embedded = false } = {}) {
     });
 
     if (ok && saved) {
-      setRequestId(crypto.randomUUID());
       setQuantities((old) => {
         const next = { ...old };
         toSend.forEach((r) => {
@@ -182,6 +182,7 @@ export default function ConsumptionPage({ embedded = false } = {}) {
                   setSelectedMess(e.target.value);
                   setQuantities({});
                   setLocalItemErrors({});
+                  action.clear();
                 }}
               >
                 {messes.length === 0 && <option value="">Choose a mess</option>}

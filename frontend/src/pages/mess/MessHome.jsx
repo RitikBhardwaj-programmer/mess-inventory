@@ -8,16 +8,19 @@ import DataTable from '../../components/DataTable.jsx';
 import { ErrorList, FieldError, LoadState, Notice } from '../../components/Messages.jsx';
 import PageFrame from '../../components/PageFrame.jsx';
 import { today } from '../../lib/dates.js';
-import { collectPageErrors } from '../../lib/errors.js';
+import { collectPageErrors, errorMessages } from '../../lib/errors.js';
 import { formatQuantity } from '../../lib/quantity.js';
 
 export default function MessHome() {
   const { user, api } = useAuth();
   const todayStr = today();
 
-  const pendingState = useApiGet('/api/stock/movements/?type=ISSUE&status=PENDING');
+  const pendingState = useApiGet('/api/stock/movements/?type=ISSUE&status=PENDING', {
+    allPages: true,
+  });
   const todayConsumeState = useApiGet(
     `/api/stock/movements/?type=CONSUME&date_from=${todayStr}&date_to=${todayStr}`,
+    { allPages: true },
   );
   const stockState = useApiGet(`/api/stock/balances/messes/${user.mess}/?in_stock=true`);
 
@@ -56,7 +59,7 @@ export default function MessHome() {
           await api(`/api/stock/issues/${row.id}/accept/`, { method: 'POST', body: {} });
           results.push(`#${row.id} (${row.item_name}): Accepted`);
         } catch (err) {
-          results.push(`#${row.id} (${row.item_name}): ${err.message}`);
+          results.push(`#${row.id} (${row.item_name}): ${errorMessages(err).join(' ')}`);
         }
       }
     });

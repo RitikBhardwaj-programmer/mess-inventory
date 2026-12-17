@@ -64,6 +64,13 @@ export default function ReportsPage() {
     setDraft(applied);
   }
 
+  // The other report types keep the chosen filters. Some call the mess filter "location".
+  const switchValues = {
+    ...draft,
+    mess: draft.mess || (draft.location === 'store' ? '' : draft.location),
+    location: draft.location || draft.mess,
+  };
+
   const readyToLoad =
     reportType !== 'item-ledger' || (applied.item !== '' && applied.location !== '');
 
@@ -108,7 +115,7 @@ export default function ReportsPage() {
         {REPORT_TYPES.map(([key, label]) => (
           <Link
             key={key}
-            to={`/admin/reports/${key}`}
+            to={`/admin/reports/${key}?${buildQuery(key, switchValues)}`}
             className={reportType === key ? 'btn' : 'btn btn-secondary'}
             aria-current={reportType === key ? 'page' : undefined}
           >

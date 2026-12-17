@@ -8,6 +8,7 @@ export default function EntryRows({
   showReason = false,
   showDirection = false,
   rowErrors = {},
+  busy = false,
   onChangeRow,
   onAddRow,
   onRemoveRow,
@@ -105,7 +106,7 @@ export default function EntryRows({
               <button
                 type="button"
                 className="btn-secondary"
-                disabled={rows.length <= 1}
+                disabled={busy || rows.length <= 1}
                 onClick={() => onRemoveRow(idx)}
               >
                 Remove

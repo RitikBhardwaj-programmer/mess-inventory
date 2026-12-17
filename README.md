@@ -5,7 +5,7 @@ Django + DRF + PostgreSQL + React (Vite).
 
 - Spec: [docs/specs/mess-inventory-spec.md](docs/specs/mess-inventory-spec.md)
 - Plan: [docs/plans/mess-inventory-plan.md](docs/plans/mess-inventory-plan.md)
-- Finish the remaining stages: [docs/plans/continue-v1.md](docs/plans/continue-v1.md)
+- What is left, the hosting: [docs/plans/stage-7-hosting.md](docs/plans/stage-7-hosting.md)
 - Progress: [docs/plans/mess-inventory-state.md](docs/plans/mess-inventory-state.md)
 
 This is stage 7 (demo-deploy ready): login, the three roles, the APIs for users, catalog, stock

@@ -6,7 +6,9 @@ import StatusBadge from '../../components/StatusBadge.jsx';
 import { compareQuantity, formatQuantity } from '../../lib/quantity.js';
 
 export default function StoreHome() {
-  const returnsState = useApiGet('/api/stock/movements/?type=RETURN&status=PENDING');
+  const returnsState = useApiGet('/api/stock/movements/?type=RETURN&status=PENDING', {
+    allPages: true,
+  });
   const balancesState = useApiGet('/api/stock/balances/store/');
   const itemsState = useApiGet('/api/items/');
 

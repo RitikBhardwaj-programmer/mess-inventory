@@ -4,6 +4,7 @@ export const EMPTY_ERRORS = { page: [], fields: {}, rows: {} };
 
 const LOST_UUID_TEXT = 'This ID was already used for another entry.';
 const LOST_UUID_HINT = 'Your first save may have worked. Check the history before you save again.';
+const MARKED_ROWS_TEXT = 'Check the marked rows below.';
 
 function normalizeMessage(msg) {
   const text = String(msg);
@@ -95,10 +96,47 @@ export function parseApiError(error) {
   }
 
   if (page.length === 0 && Object.keys(rows).length > 0) {
-    page.push('Check the marked rows below.');
+    page.push(MARKED_ROWS_TEXT);
   }
 
   return { page, fields, rows };
+}
+
+// True when the server already stored a different entry under this request ID.
+export function isUsedRequestId(error) {
+  return error instanceof ApiError && String(error.data?.request_id ?? '').includes(LOST_UUID_TEXT);
+}
+
+// All messages of a failed request as plain text lines, for a place without form fields.
+export function errorMessages(error) {
+  if (error instanceof ApiError && error.data && typeof error.data === 'object') {
+    const { page, fields } = parseApiError(error);
+    const messages = collectPageErrors(page, fields);
+    if (messages.length > 0) return messages;
+  }
+  return [error.message || 'Could not load data.'];
+}
+
+function withRows(parsed, rows) {
+  const page =
+    Object.keys(rows).length > 0 ? parsed.page : parsed.page.filter((m) => m !== MARKED_ROWS_TEXT);
+  return { ...parsed, page, rows };
+}
+
+export function clearRowErrors(parsed, idx) {
+  if (!parsed.rows[idx]) return parsed;
+  const rows = { ...parsed.rows };
+  delete rows[idx];
+  return withRows(parsed, rows);
+}
+
+export function removeRowErrors(parsed, idx) {
+  const rows = {};
+  for (const [key, value] of Object.entries(parsed.rows)) {
+    const rowIdx = Number(key);
+    if (rowIdx !== idx) rows[rowIdx > idx ? rowIdx - 1 : rowIdx] = value;
+  }
+  return withRows(parsed, rows);
 }
 
 export function fieldErrorsFor(parsedFields, name) {

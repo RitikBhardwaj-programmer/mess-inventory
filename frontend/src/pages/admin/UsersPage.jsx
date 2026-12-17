@@ -41,7 +41,7 @@ export default function UsersPage() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_CREATE);
   const [tempPassword, setTempPassword] = useState(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState(''); // '' | 'copied' | 'failed'
   const [notice, setNotice] = useState('');
 
   const messes = messesState.data || [];
@@ -120,7 +120,7 @@ export default function UsersPage() {
     });
     if (ok && created) {
       setDialogOpen(false);
-      setCopied(false);
+      setCopyState('');
       setTempPassword({ email: created.email, password: created.temporary_password });
       usersState.reload();
     }
@@ -145,7 +145,7 @@ export default function UsersPage() {
       result = await api(`/api/users/${target.id}/reset-password/`, { method: 'POST' });
     });
     if (ok && result) {
-      setCopied(false);
+      setCopyState('');
       setTempPassword({ email: result.email, password: result.temporary_password });
       usersState.reload();
     }
@@ -153,15 +153,17 @@ export default function UsersPage() {
 
   function closeTempPassword() {
     setTempPassword(null);
-    setCopied(false);
+    setCopyState('');
   }
 
   async function copyPassword() {
     if (!tempPassword) return;
-    if (navigator.clipboard?.writeText) {
+    try {
       await navigator.clipboard.writeText(tempPassword.password);
+      setCopyState('copied');
+    } catch {
+      setCopyState('failed'); // No clipboard access, for example on a page without HTTPS.
     }
-    setCopied(true);
   }
 
   const columns = [
@@ -407,9 +409,12 @@ export default function UsersPage() {
               {tempPassword.password}
             </div>
             <p className="meta">You cannot see this again.</p>
+            {copyState === 'failed' && (
+              <ErrorList messages={['Could not copy. Select the password and copy it yourself.']} />
+            )}
             <div className="actions">
               <button type="button" onClick={copyPassword}>
-                {copied ? 'Copied' : 'Copy'}
+                {copyState === 'copied' ? 'Copied' : 'Copy'}
               </button>
               <button type="button" className="btn-secondary" onClick={closeTempPassword}>
                 Done

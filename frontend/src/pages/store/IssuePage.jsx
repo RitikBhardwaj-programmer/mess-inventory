@@ -20,13 +20,11 @@ export default function IssuePage({ embedded = false } = {}) {
   const balancesState = useApiGet('/api/stock/balances/store/');
   const action = useAction();
 
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [mess, setMess] = useState('');
   const [date, setDate] = useState(() => today());
   const [note, setNote] = useState('');
   const [rows, setRows] = useState(() => [blankRow(1)]);
   const [nextKey, setNextKey] = useState(2);
-  const [localRowErrors, setLocalRowErrors] = useState({});
   const [notice, setNotice] = useState('');
 
   const messes = messesState.data || [];
@@ -38,12 +36,7 @@ export default function IssuePage({ embedded = false } = {}) {
 
   function changeRow(idx, patch) {
     setRows((old) => old.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
-    setLocalRowErrors((old) => {
-      if (!old[idx]) return old;
-      const copy = { ...old };
-      delete copy[idx];
-      return copy;
-    });
+    action.clearRow(idx);
   }
 
   function addRow() {
@@ -53,6 +46,7 @@ export default function IssuePage({ embedded = false } = {}) {
 
   function removeRow(idx) {
     setRows((old) => (old.length <= 1 ? old : old.filter((_, i) => i !== idx)));
+    action.removeRow(idx);
   }
 
   async function submit(event) {
@@ -71,17 +65,16 @@ export default function IssuePage({ embedded = false } = {}) {
       if (Object.keys(err).length > 0) clientErrors[idx] = err;
     });
     if (Object.keys(clientErrors).length > 0) {
-      setLocalRowErrors(clientErrors);
+      action.showRowErrors(clientErrors);
       return;
     }
-    setLocalRowErrors({});
 
     let saved = null;
     const ok = await action.run(async () => {
       saved = await api('/api/stock/issues/', {
         method: 'POST',
         body: {
-          request_id: requestId,
+          request_id: action.requestId(),
           mess: Number(mess),
           date,
           note: note.trim(),
@@ -91,7 +84,6 @@ export default function IssuePage({ embedded = false } = {}) {
     });
 
     if (ok && saved) {
-      setRequestId(crypto.randomUUID());
       setNote('');
       setRows([blankRow(nextKey)]);
       setNextKey((k) => k + 1);
@@ -102,7 +94,6 @@ export default function IssuePage({ embedded = false } = {}) {
     }
   }
 
-  const mergedRowErrors = { ...action.rowErrors, ...localRowErrors };
   const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
 
   const prereqError = messesState.error || itemsState.error || balancesState.error;
@@ -161,7 +152,8 @@ export default function IssuePage({ embedded = false } = {}) {
             rows={rows}
             items={items}
             stockMap={stockMap}
-            rowErrors={mergedRowErrors}
+            rowErrors={action.rowErrors}
+            busy={action.busy}
             onChangeRow={changeRow}
             onAddRow={addRow}
             onRemoveRow={removeRow}

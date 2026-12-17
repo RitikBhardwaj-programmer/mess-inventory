@@ -23,9 +23,7 @@ export default function WastagePage({ embedded = false } = {}) {
   const [note, setNote] = useState('');
   const [rows, setRows] = useState(() => [blankRow(1)]);
   const [nextKey, setNextKey] = useState(2);
-  const [localRowErrors, setLocalRowErrors] = useState({});
   const [notice, setNotice] = useState('');
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
   const action = useAction();
   const messesState = useApiGet(isAdmin ? '/api/messes/' : null);
@@ -48,12 +46,7 @@ export default function WastagePage({ embedded = false } = {}) {
 
   function changeRow(idx, patch) {
     setRows((old) => old.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
-    setLocalRowErrors((old) => {
-      if (!old[idx]) return old;
-      const copy = { ...old };
-      delete copy[idx];
-      return copy;
-    });
+    action.clearRow(idx);
   }
 
   function addRow() {
@@ -63,6 +56,7 @@ export default function WastagePage({ embedded = false } = {}) {
 
   function removeRow(idx) {
     setRows((old) => (old.length <= 1 ? old : old.filter((_, i) => i !== idx)));
+    action.removeRow(idx);
   }
 
   async function submit(event) {
@@ -82,13 +76,12 @@ export default function WastagePage({ embedded = false } = {}) {
       if (Object.keys(err).length > 0) clientErrors[idx] = err;
     });
     if (Object.keys(clientErrors).length > 0) {
-      setLocalRowErrors(clientErrors);
+      action.showRowErrors(clientErrors);
       return;
     }
-    setLocalRowErrors({});
 
     const body = {
-      request_id: requestId,
+      request_id: action.requestId(),
       date,
       note: note.trim(),
       rows: rows.map((r) => ({
@@ -107,7 +100,6 @@ export default function WastagePage({ embedded = false } = {}) {
     });
 
     if (ok && saved) {
-      setRequestId(crypto.randomUUID());
       setNote('');
       setRows([blankRow(nextKey)]);
       setNextKey((k) => k + 1);
@@ -116,7 +108,6 @@ export default function WastagePage({ embedded = false } = {}) {
     }
   }
 
-  const mergedRowErrors = { ...action.rowErrors, ...localRowErrors };
   const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
 
   const prereqError = messesState.error || itemsState.error || balancesState.error;
@@ -138,7 +129,13 @@ export default function WastagePage({ embedded = false } = {}) {
             {isAdmin && (
               <label>
                 Location
-                <select value={location} onChange={(e) => setLocation(e.target.value)}>
+                <select
+                  value={location}
+                  onChange={(e) => {
+                    setLocation(e.target.value);
+                    action.clear();
+                  }}
+                >
                   <option value="store">Store</option>
                   {(messesState.data || []).map((m) => (
                     <option key={m.id} value={m.id}>
@@ -179,7 +176,8 @@ export default function WastagePage({ embedded = false } = {}) {
             items={items}
             stockMap={stockMap}
             showReason
-            rowErrors={mergedRowErrors}
+            rowErrors={action.rowErrors}
+            busy={action.busy}
             onChangeRow={changeRow}
             onAddRow={addRow}
             onRemoveRow={removeRow}
