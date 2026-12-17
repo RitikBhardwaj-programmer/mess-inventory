@@ -1,6 +1,6 @@
 # Mess Inventory: state
 
-Last updated: 2026-12-17 (all v1 code is on `main`; small screen fixes on `fix/ui-review`).
+Last updated: 2026-12-17 (v1 demo is live at https://mess-inventory.onrender.com).
 
 ## Done
 - Stage 1, on `main`: spec, plan, Django skeleton with split settings, `/api/health/`, Postgres
@@ -22,8 +22,19 @@ Last updated: 2026-12-17 (all v1 code is on `main`; small screen fixes on `fix/u
   `RENDER_EXTERNAL_URL`, `WHITENOISE_ROOT`, `connect_timeout=10`), SPA `spa()` catch-all route,
   `render.yaml`, `.env.example`, `README.md`, and `config/tests/test_prod.py`. The start steps
   were run on Linux in Docker with an empty database.
-- Review fixes, on `fix/ui-review`: `useAction` owns the request ID and the row errors of a form,
+- Review fixes, on `main`: `useAction` owns the request ID and the row errors of a form,
   `useApiGet(path, { allPages: true })` reads a complete list, and `LoadState` shows field errors.
+- Stage 7 live, 2026-12-17: private repo `RitikBhardwaj-programmer/mess-inventory`, first CI green
+  (595 backend, 59 frontend). Render free web service `mess-inventory` (Blueprint from
+  `render.yaml`, Singapore) with Neon project `mess-inventory-demo` (PostgreSQL 16, Singapore,
+  direct host, no pooler). Every push to `main` redeploys.
+- Live checks: `/api/health/` ok with database; `http://` gives 301 to `https://`; deep-link reload
+  returns the app; unknown API path gives JSON 404; HSTS, `nosniff`, `X-Frame-Options: DENY`; login
+  without the CSRF header gives 403. The user logged in as all three roles.
+- `NUM_PROXIES=3` is proven: a request from a known address logged
+  `xff="<client>, <Cloudflare 104.22.x>, <Render 10.x>"`, so the client is third from the right.
+- Gotcha: `seed_demo` runs Django's password validators, so a weak `DEMO_*_PASSWORD` (for example
+  all digits) stops the start. Change it in Render → Environment and redeploy.
 
 ## Stock API (stage 4)
 All paths start with `/api/stock/`. A = Admin, S = Store Manager, M = Mess Manager. A wrong role
@@ -257,9 +268,10 @@ The built-in PDF font (Helvetica) lacks non-Latin characters such as Hindi/Devan
 outside `cp1252` are replaced with `?` in PDF exports (CSV and Excel preserve full UTF-8).
 
 ## Left for later stages
-- Stage 7, live part: set `NUM_PROXIES` on Render from a real request with a known address, not by assumption: the College Helpdesk demo saw 3 entries in
-  `X-Forwarded-For` there (visitor, Cloudflare, Render), so 1 is likely wrong and 3 likely right.
+- Part 4 checks not yet done: Excel and PDF on a phone, the wake-up after sleep, and five wrong
+  passwords from two networks.
+- Small UI issue: editing a row while a save runs can show the old value's error on that row.
+- Real use needs the list in "Before real use" in [stage-7-hosting.md](stage-7-hosting.md).
 
 ## Next step
-Merge `fix/ui-review`, create the private GitHub repository (`gh repo create`), push `main`, verify green CI, create the Neon PostgreSQL 16 project and Render
-Blueprint, and complete Part 4 live checks in [stage-7-hosting.md](stage-7-hosting.md).
+Send the demo to the teachers and collect feedback. Then finish the open Part 4 checks.
