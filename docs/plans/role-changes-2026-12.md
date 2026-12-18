@@ -71,8 +71,10 @@ optional; report data for each manager is the same data as their History page.
   Without this, a corrected delivery could get a second bill.
 - From the review: a Mess Manager's report for any mess id but their own is 404 before validation,
   so 400 against 404 no longer tells which mess ids exist.
-- Open, for the user: entries older than 3 days, and the stock of an inactive mess, now have no
-  role that can record them (see the spec, section 8).
+- Entries older than 3 days: nobody records them (user, 2026-12-18). The managers' error says
+  "Older entries cannot be recorded." instead of "Ask the Admin".
+- Open, for the user: the stock of an inactive mess has no role that can use it up once its
+  manager is gone (see the spec, section 8).
 
 ## Risks
 - Uploads: file type spoofing, large bodies. Covered by the magic-byte check, the size limit before

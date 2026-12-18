@@ -269,8 +269,9 @@ Nothing.
     no bill; the bill stays on the original receipt row.
   - Reports: `reports/scope.py` limits every report to the role's History rows. Pages at
     `/store/reports/:report` and `/mess/reports/:report`; one `pages/reports/ReportsPage.jsx`.
-  - Open: nobody can record a missed entry older than 3 days, and nobody can use up an inactive
-    mess's stock once its manager is gone. Both need a user decision.
+  - Decided (user, 2026-12-18): nobody records a new entry older than 3 days.
+  - Open: nobody can use up an inactive mess's stock once its manager is gone. Needs a user
+    decision.
   - "One consumption row per mess, item and date" is checked under the item lock. A constraint
     cannot express it, because whether a row is reversed is in another row.
 

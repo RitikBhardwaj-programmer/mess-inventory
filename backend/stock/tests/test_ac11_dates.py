@@ -69,6 +69,12 @@ def test_ac11_managers_can_backdate_3_days_and_no_more(request, entries, kind):
         assert list(post(client, url, body, expect=400).json()) == ["date"]
     assert StockMovement.objects.count() == before
 
+    # Nobody records an older entry (user decision 2026-12-18), so the message sends nobody to
+    # the Admin.
+    body = entry(rows, date=days_ago(4), **fields)
+    [message] = post(client, url, body, expect=400).json()["date"]
+    assert message == "The date can be at most 3 days ago. Older entries cannot be recorded."
+
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_ac11_the_admin_cannot_make_an_entry_of_any_date(admin, entries, kind):
@@ -130,7 +136,8 @@ def test_ac11_only_the_admin_corrects_an_old_row_and_the_note_is_required(
     old_receipt, store, admin, store_stock
 ):
     body = correction(replacement={"quantity": "12"}, note="please")
-    assert list(post(store, old_receipt, body, expect=400).json()) == ["date"]
+    [message] = post(store, old_receipt, body, expect=400).json()["date"]
+    assert message == "The date can be at most 3 days ago. Ask the Admin to correct it."
     # Moving the new row to today does not avoid the rule.
     body = correction(replacement={"date": days_ago(0)}, note="please")
     assert list(post(store, old_receipt, body, expect=400).json()) == ["date"]

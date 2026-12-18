@@ -143,14 +143,22 @@ def _is_backdated(date):
     return date < today() - timedelta(days=BACKDATE_DAYS)
 
 
-def _check_date(actor, date, note):
+# What a manager reads when a date is more than 3 days back.
+# New entries: the API refuses the Admin (views), so nobody records an older entry (user decision
+# 2026-12-18). Only seed data and tests reach an older entry date, through the service.
+ENTRY_TOO_OLD = "Older entries cannot be recorded."
+# Corrections: the Admin corrects an older row, with a note.
+CORRECTION_TOO_OLD = "Ask the Admin to correct it."
+
+
+def _check_date(actor, date, note, too_old=CORRECTION_TOO_OLD):
     if date > today():
         raise ValidationError({"date": ["The date cannot be in the future."]})
     if not _is_backdated(date):
         return
     if actor.role != User.Role.ADMIN:
         raise ValidationError(
-            {"date": [f"The date can be at most {BACKDATE_DAYS} days ago. Ask the Admin."]}
+            {"date": [f"The date can be at most {BACKDATE_DAYS} days ago. {too_old}"]}
         )
     if not note:
         raise ValidationError({"note": ["A note is required for an older date."]})
@@ -277,7 +285,7 @@ def _add_entry(request, data, *, type, needs_active_item=False, **shared):
 
     The errors are {"rows": {index: {field: [...]}}}, the same shape as the serializer's.
     """
-    _check_date(request.created_by, data["date"], data["note"])
+    _check_date(request.created_by, data["date"], data["note"], too_old=ENTRY_TOO_OLD)
     items = _lock_items({row["item"].pk for row in data["rows"]})
     rows = []
     for entry in data["rows"]:

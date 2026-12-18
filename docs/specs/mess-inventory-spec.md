@@ -78,7 +78,7 @@ There is exactly one active Store Manager. Each mess has exactly one active Mess
 
 ## 8. Rules and edge cases
 - Quantities: > 0. Whole numbers for units with `allows_decimal = false`.
-- Dates: never in the future. A Store Manager or Mess Manager can back-date an entry by at most 3 days (today and the 3 days before). Only the Admin, when correcting an entry, can use an older date, and the note is then required. **Open (2026-12-18):** since the Admin makes no new entries, nobody can record a missed entry older than 3 days; the managers' error still says "Ask the Admin".
+- Dates: never in the future. A Store Manager or Mess Manager can back-date an entry by at most 3 days (today and the 3 days before). Only the Admin, when correcting an entry, can use an older date, and the note is then required. **Decided (user, 2026-12-18):** nobody records a new entry older than 3 days, the Admin included. The error says "Older entries cannot be recorded."; for a correction it says "Ask the Admin to correct it."
 - An inactive item, mess or vendor stays in history and reports but is missing from new-entry forms. Exception: remaining stock can still be used up. An inactive item cannot be received or issued, but its remaining stock can be consumed, wasted, returned or adjusted. **Open (2026-12-18):** the Admin used to use up the remaining stock of an inactive mess; with no Admin entries, only that mess's manager can, while their account is active.
 - Two writes take the last 10 kg at the same time (e.g. a double-clicked Save, or the Admin's loss resolution while the Store Manager issues): the second request fails (row lock on the stock check).
 - Every write records who did it and when. Ledger rows have no edit or delete endpoint, even for an admin.
@@ -100,7 +100,7 @@ Hosting for now: a free demo host for the teachers (Render free tier, as the hel
 - AC9: Every report exports to CSV, Excel and PDF with the same numbers as on screen. Quantities stay numbers in Excel (not text), and a PDF of more than one page repeats the table header.
 - AC10: Each role reaches only its own screens and endpoints. The Admin gets 403 on every new-entry endpoint. Report access follows section 7.
 
-- AC11: A Store Manager or Mess Manager entry dated more than 3 days ago, or in the future, is rejected. An Admin correction can use an older date only with a note.
+- AC11: A new entry dated more than 3 days ago, or in the future, is rejected for every role (the Admin makes no entries). An Admin correction can use an older date only with a note.
 - AC12 (2026-12-18): A Store Manager can attach one PDF, JPG or PNG bill of at most 2 MB to a receipt save. The type is checked from the file's bytes. A second bill gives 409, and a bill cannot be changed or deleted. The Admin and the Store Manager download it as an attachment; a Mess Manager gets 403. The rows of a correction are not a delivery: they take no bill (404), and the bill stays on the original receipt, which still accepts one after the correction.
 
 ## 11. Decisions on the open questions (user, 2026-12-14)
