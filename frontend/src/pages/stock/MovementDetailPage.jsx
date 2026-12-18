@@ -4,11 +4,13 @@ import { useAction } from '../../api/useAction.js';
 import { useApiGet } from '../../api/useApiGet.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
 import CorrectDialog, { canCorrectMovement } from '../../components/CorrectDialog.jsx';
-import { ErrorList, LoadState, Notice } from '../../components/Messages.jsx';
+import { ErrorList, FieldError, LoadState, Notice } from '../../components/Messages.jsx';
 import PageFrame from '../../components/PageFrame.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
+import { BILL_ACCEPT, billUrl, checkBillFile } from '../../lib/bills.js';
 import { collectPageErrors } from '../../lib/errors.js';
 import { formatQuantity } from '../../lib/quantity.js';
+import { saveFile } from '../../lib/saveFile.js';
 
 const BASE_PATH = {
   ADMIN: '/admin/history',
@@ -18,9 +20,12 @@ const BASE_PATH = {
 
 export default function MovementDetailPage() {
   const { id } = useParams();
-  const { user, api } = useAuth();
+  const { user, api, download } = useAuth();
   const state = useApiGet(`/api/stock/movements/${id}/`);
   const cancelAction = useAction();
+  const billAction = useAction();
+  const [billFile, setBillFile] = useState(null);
+  const [billError, setBillError] = useState('');
 
   const [prevId, setPrevId] = useState(id);
   const [correctOpen, setCorrectOpen] = useState(false);
@@ -29,6 +34,8 @@ export default function MovementDetailPage() {
     setPrevId(id);
     setCorrectOpen(false);
     setNotice('');
+    setBillFile(null);
+    setBillError('');
   }
 
   const movement = state.data;
@@ -52,7 +59,40 @@ export default function MovementDetailPage() {
     }
   }
 
+  function chooseBill(event) {
+    const file = event.target.files?.[0] || null;
+    const message = file ? checkBillFile(file) : '';
+    setBillError(message);
+    setBillFile(message ? null : file);
+  }
+
+  async function attachBill() {
+    setNotice('');
+    const form = new FormData();
+    form.append('file', billFile);
+    const ok = await billAction.run(() =>
+      api(billUrl(movement.id), { method: 'POST', body: form }),
+    );
+    if (ok) {
+      setBillFile(null);
+      setNotice('Bill attached.');
+    }
+    // Also after an error: a bill attached meanwhile (409) then shows as "Download bill".
+    state.reload();
+  }
+
+  async function downloadBill() {
+    await billAction.run(async () => {
+      const { blob, filename } = await download(billUrl(movement.id));
+      saveFile(blob, filename);
+    });
+  }
+
   const isNotFound = state.error?.status === 404;
+  const isReceipt = movement?.type === 'RECEIPT';
+  // A correction's new receipt row is not a delivery: its bill stays on the original receipt.
+  const canAttachBill =
+    isReceipt && movement.takes_bill && !movement.has_bill && user.role === 'STORE_MANAGER';
 
   return (
     <PageFrame title={`Entry #${id}`}>
@@ -61,6 +101,7 @@ export default function MovementDetailPage() {
       </p>
       <Notice>{notice}</Notice>
       <ErrorList messages={collectPageErrors(cancelAction.errors, cancelAction.fieldErrors)} />
+      <ErrorList messages={collectPageErrors(billAction.errors, billAction.fieldErrors)} />
 
       <LoadState
         loading={state.loading && !movement}
@@ -117,6 +158,44 @@ export default function MovementDetailPage() {
                     <tr>
                       <th>Invoice #</th>
                       <td>{movement.invoice_no}</td>
+                    </tr>
+                  )}
+                  {isReceipt && (
+                    <tr>
+                      <th>Bill / challan</th>
+                      <td>
+                        {movement.has_bill ? (
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            disabled={billAction.busy}
+                            onClick={downloadBill}
+                          >
+                            Download bill
+                          </button>
+                        ) : canAttachBill ? (
+                          <div className="actions">
+                            <input
+                              type="file"
+                              accept={BILL_ACCEPT}
+                              aria-label="Bill file"
+                              onChange={chooseBill}
+                            />
+                            <button
+                              type="button"
+                              disabled={!billFile || billAction.busy}
+                              onClick={attachBill}
+                            >
+                              Attach bill
+                            </button>
+                            <FieldError messages={billError ? [billError] : []} />
+                          </div>
+                        ) : movement.takes_bill ? (
+                          'None attached'
+                        ) : (
+                          'Kept on the original receipt (this row comes from a correction)'
+                        )}
+                      </td>
                     </tr>
                   )}
                   {movement.direction && (

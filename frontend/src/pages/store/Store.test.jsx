@@ -37,49 +37,93 @@ function open(path, client) {
 }
 
 describe('Receipt form (AC1 & request_id)', () => {
-  test('New item dialog saves via /api/items/, keeps existing rows and selects the new item', async () => {
-    const items = [
-      { id: 1, name: 'Rice', category: 1, unit: 1, unit_code: 'kg', allows_decimal: true },
-    ];
-    const client = makeClient(async (path, init) => {
+  test('only the Admin adds items: no New item button, a hint instead', async () => {
+    const client = makeClient(async (path) => {
       if (path.startsWith('/api/vendors/')) return [{ id: 5, name: 'Sharma Traders' }];
-      if (path.startsWith('/api/items/') && (!init || !init.method)) return [...items];
-      if (path === '/api/categories/') return [{ id: 1, name: 'Grains' }];
-      if (path === '/api/units/') return [{ id: 1, code: 'kg', name: 'Kilogram' }];
-      if (path === '/api/items/' && init?.method === 'POST') {
-        const created = {
-          id: 2,
-          name: init.body.name,
-          category: 1,
-          unit: 1,
-          unit_code: 'kg',
-          allows_decimal: true,
-        };
-        items.push(created);
-        return created;
+      if (path.startsWith('/api/items/')) {
+        return [
+          { id: 1, name: 'Rice', category: 1, unit: 1, unit_code: 'kg', allows_decimal: true },
+        ];
       }
       throw new Error(`Unexpected ${path}`);
     });
 
     open('/store/receipts/new', client);
     await screen.findByRole('option', { name: 'Rice (kg)' });
+    expect(screen.queryByRole('button', { name: 'New item' })).toBeNull();
+    expect(screen.getByText('Item missing from the list? Ask the Admin to add it.')).toBeTruthy();
+  });
 
+  test('the bill is checked, then uploaded to the first saved row after the save', async () => {
+    const calls = [];
+    const client = makeClient(async (path, init) => {
+      if (path.startsWith('/api/vendors/')) return [{ id: 5, name: 'Sharma Traders' }];
+      if (path.startsWith('/api/items/')) {
+        return [
+          { id: 1, name: 'Rice', category: 1, unit: 1, unit_code: 'kg', allows_decimal: true },
+        ];
+      }
+      if (init?.method === 'POST') {
+        calls.push([path, init.body]);
+        if (path === '/api/stock/receipts/') return { movements: [{ id: 41 }, { id: 42 }] };
+        if (path === '/api/stock/movements/41/bill/') return { filename: 'bill.pdf' };
+      }
+      throw new Error(`Unexpected ${path}`);
+    });
+
+    open('/store/receipts/new', client);
+    await screen.findByRole('option', { name: 'Sharma Traders' });
+    const billInput = screen.getByLabelText(/Vendor bill or challan/);
+
+    // A wrong type is refused before anything is sent.
+    const text = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    fireEvent.change(billInput, { target: { files: [text] } });
+    expect(screen.getByText('Choose a PDF, JPG or PNG file.')).toBeTruthy();
+
+    const pdf = new File(['%PDF-1.4'], 'bill.pdf', { type: 'application/pdf' });
+    fireEvent.change(billInput, { target: { files: [pdf] } });
+    expect(screen.queryByText('Choose a PDF, JPG or PNG file.')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Vendor'), { target: { value: '5' } });
     fireEvent.change(screen.getByLabelText('Item (row 1)'), { target: { value: '1' } });
-    fireEvent.change(screen.getByLabelText('Quantity (kg)'), { target: { value: '25' } });
+    fireEvent.change(screen.getByLabelText('Quantity (kg)'), { target: { value: '10' } });
+    fireEvent.submit(screen.getByRole('button', { name: 'Save receipt' }).closest('form'));
 
-    fireEvent.click(screen.getByRole('button', { name: 'New item' }));
-    const dialog = screen.getByRole('heading', { level: 2, name: 'New item' }).closest('dialog');
-    const modal = within(dialog);
-    await modal.findByRole('option', { name: 'Grains' });
+    await screen.findByText('Saved receipt (2 row(s)). Bill attached.');
+    expect(calls.map(([path]) => path)).toEqual([
+      '/api/stock/receipts/',
+      '/api/stock/movements/41/bill/',
+    ]);
+    const sent = calls[1][1];
+    expect(sent).toBeInstanceOf(FormData);
+    expect(sent.get('file').name).toBe('bill.pdf');
+  });
 
-    fireEvent.change(modal.getByLabelText('Name'), { target: { value: 'Toor Dal' } });
-    fireEvent.submit(modal.getByRole('button', { name: 'Create item' }).closest('form'));
+  test('when the bill upload fails, the receipt stays saved and the notice says where to attach', async () => {
+    const client = makeClient(async (path, init) => {
+      if (path.startsWith('/api/vendors/')) return [{ id: 5, name: 'Sharma Traders' }];
+      if (path.startsWith('/api/items/')) {
+        return [
+          { id: 1, name: 'Rice', category: 1, unit: 1, unit_code: 'kg', allows_decimal: true },
+        ];
+      }
+      if (path === '/api/stock/receipts/') return { movements: [{ id: 41 }] };
+      if (path === '/api/stock/movements/41/bill/' && init?.method === 'POST') {
+        throw new ApiError(400, { file: ['Only PDF, JPG and PNG files are accepted.'] });
+      }
+      throw new Error(`Unexpected ${path}`);
+    });
 
-    await screen.findByText('Added item Toor Dal (kg).');
-    // Row 1 kept its item and typed quantity; row 2 was added with the new item selected.
-    expect(screen.getByLabelText('Item (row 1)').value).toBe('1');
-    expect(screen.getAllByLabelText('Quantity (kg)')[0].value).toBe('25');
-    expect(screen.getByLabelText('Item (row 2)').value).toBe('2');
+    open('/store/receipts/new', client);
+    await screen.findByRole('option', { name: 'Sharma Traders' });
+    const pdf = new File(['%PDF-1.4'], 'bill.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText(/Vendor bill or challan/), { target: { files: [pdf] } });
+    fireEvent.change(screen.getByLabelText('Vendor'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Item (row 1)'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Quantity (kg)'), { target: { value: '10' } });
+    fireEvent.submit(screen.getByRole('button', { name: 'Save receipt' }).closest('form'));
+
+    await screen.findByText(/Saved receipt \(1 row\(s\)\)\. The bill was not attached/);
   });
 
   test('failed save keeps the same request_id and successful save creates a new one', async () => {

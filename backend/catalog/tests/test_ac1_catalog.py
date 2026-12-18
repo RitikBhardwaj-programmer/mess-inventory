@@ -73,15 +73,26 @@ def test_ac1_admin_creates_and_edits_category_and_item(api, admin_user):
     }
 
 
-def test_ac1_store_manager_creates_and_edits_items_but_not_categories(api, store_manager):
+def test_ac1_store_manager_cannot_create_or_edit_items_or_categories(api, store_manager):
     unit = ensure_unit("kg", "Kilogram", True)
     category = ensure_category("Grains")
+    item = make_item("Wheat", category=category, unit=unit)
     bearer(api, store_manager)
 
     assert api.post(CATEGORIES, {"name": "Snacks"}, format="json").status_code == 403
     patch_cat = api.patch(f"{CATEGORIES}{category.pk}/", {"name": "X"}, format="json")
     assert patch_cat.status_code == 403
+    new_item = {"name": "Basmati Rice", "category": category.pk, "unit": unit.pk}
+    assert api.post(ITEMS, new_item, format="json").status_code == 403
+    patch_item = api.patch(f"{ITEMS}{item.pk}/", {"reorder_level": "25.000"}, format="json")
+    assert patch_item.status_code == 403
     assert CatalogEvent.objects.count() == 0
+
+
+def test_ac1_admin_creates_and_edits_items(api, admin_user):
+    unit = ensure_unit("kg", "Kilogram", True)
+    category = ensure_category("Grains")
+    bearer(api, admin_user)
 
     created = api.post(
         ITEMS,
@@ -96,13 +107,13 @@ def test_ac1_store_manager_creates_and_edits_items_but_not_categories(api, store
 
     events = list(CatalogEvent.objects.filter(model_name="Item", object_id=item_id).order_by("id"))
     assert [(e.actor_id, e.action) for e in events] == [
-        (store_manager.pk, CatalogEvent.Action.CREATE),
-        (store_manager.pk, CatalogEvent.Action.UPDATE),
+        (admin_user.pk, CatalogEvent.Action.CREATE),
+        (admin_user.pk, CatalogEvent.Action.UPDATE),
     ]
 
 
-def test_ac1_store_manager_creates_edits_and_deletes_unit(api, store_manager):
-    bearer(api, store_manager)
+def test_ac1_admin_creates_edits_and_deletes_unit(api, admin_user):
+    bearer(api, admin_user)
 
     created = api.post(
         UNITS,
@@ -134,18 +145,18 @@ def test_ac1_store_manager_creates_edits_and_deletes_unit(api, store_manager):
     assert not UnitKey.objects.filter(unit_id=unit_id).exists()
 
     delete_event = CatalogEvent.objects.order_by("-id").first()
-    assert delete_event.actor == store_manager
+    assert delete_event.actor == admin_user
     assert delete_event.action == CatalogEvent.Action.DELETE
     assert delete_event.model_name == "Unit"
     assert delete_event.object_id == unit_id
     assert delete_event.object_label == "box"
 
 
-def test_ac1_admin_and_mess_manager_cannot_create_edit_or_delete_units(
-    api, admin_user, mess_manager
+def test_ac1_store_and_mess_manager_cannot_create_edit_or_delete_units(
+    api, store_manager, mess_manager
 ):
     unit = ensure_unit("kg", "Kilogram", True)
-    for user in (admin_user, mess_manager):
+    for user in (store_manager, mess_manager):
         bearer(api, user)
         assert api.post(UNITS, {"code": "tin", "name": "Tin"}, format="json").status_code == 403
         assert api.patch(f"{UNITS}{unit.pk}/", {"name": "Kilo"}, format="json").status_code == 403
@@ -154,9 +165,9 @@ def test_ac1_admin_and_mess_manager_cannot_create_edit_or_delete_units(
 
 
 @pytest.mark.parametrize("variant", ["Kgs", "kilogram", "K.G.", "kilograms", "kilo", "  k . g .  "])
-def test_ac1_duplicate_unit_rejected_when_kg_exists(api, store_manager, variant):
+def test_ac1_duplicate_unit_rejected_when_kg_exists(api, admin_user, variant):
     ensure_unit("kg", "Kilogram", True)
-    bearer(api, store_manager)
+    bearer(api, admin_user)
 
     by_code = api.post(
         UNITS, {"code": variant, "name": "Weight", "allows_decimal": True}, format="json"
@@ -174,11 +185,11 @@ def test_ac1_duplicate_unit_rejected_when_kg_exists(api, store_manager, variant)
     assert CatalogEvent.objects.count() == 0
 
 
-def test_ac1_unit_code_matching_another_units_name_rejected_on_create_and_edit(api, store_manager):
+def test_ac1_unit_code_matching_another_units_name_rejected_on_create_and_edit(api, admin_user):
     ensure_unit("kg", "Kilogram", True)
     make_unit("bx", "Box", False)
     tin = make_unit("tin", "Tin", False)
-    bearer(api, store_manager)
+    bearer(api, admin_user)
 
     create_conflict = api.post(
         UNITS, {"code": "Boxes", "name": "Crate", "allows_decimal": False}, format="json"
@@ -200,9 +211,9 @@ def test_ac1_unit_code_matching_another_units_name_rejected_on_create_and_edit(a
 
 
 @pytest.mark.parametrize("bad", ["", "   ", "...", "s", " . "])
-def test_ac1_unit_normalising_to_nothing_is_rejected(api, store_manager, bad):
+def test_ac1_unit_normalising_to_nothing_is_rejected(api, admin_user, bad):
     unit = make_unit("tin", "Tin", False)
-    bearer(api, store_manager)
+    bearer(api, admin_user)
 
     assert api.post(UNITS, {"code": bad, "name": "Crate"}, format="json").status_code == 400
     assert api.post(UNITS, {"code": "crt", "name": bad}, format="json").status_code == 400
@@ -210,11 +221,11 @@ def test_ac1_unit_normalising_to_nothing_is_rejected(api, store_manager, bad):
     assert CatalogEvent.objects.count() == 0
 
 
-def test_a_unit_whose_normalised_key_is_too_long_is_rejected(api, store_manager):
+def test_a_unit_whose_normalised_key_is_too_long_is_rejected(api, admin_user):
     """Lower case turns U+0130 into two characters, so a name that fits can have a key that does
     not fit."""
     unit = make_unit("tin", "Tin", False)
-    bearer(api, store_manager)
+    bearer(api, admin_user)
     long_name = "\u0130" * 60
 
     created = api.post(UNITS, {"code": "crt", "name": long_name}, format="json")
@@ -225,11 +236,11 @@ def test_a_unit_whose_normalised_key_is_too_long_is_rejected(api, store_manager)
     assert CatalogEvent.objects.count() == 0
 
 
-def test_ac1_unit_used_by_item_cannot_be_deleted(api, store_manager):
+def test_ac1_unit_used_by_item_cannot_be_deleted(api, admin_user):
     unit = ensure_unit("kg", "Kilogram", True)
     category = ensure_category("Grains")
     make_item("Wheat", category=category, unit=unit)
-    bearer(api, store_manager)
+    bearer(api, admin_user)
 
     response = api.delete(f"{UNITS}{unit.pk}/")
 
@@ -239,26 +250,25 @@ def test_ac1_unit_used_by_item_cannot_be_deleted(api, store_manager):
     assert CatalogEvent.objects.count() == 0
 
 
-def test_ac1_duplicate_item_name_any_case_rejected_for_both_roles(api, admin_user, store_manager):
+def test_ac1_duplicate_item_name_any_case_rejected(api, admin_user):
     unit = ensure_unit("kg", "Kilogram", True)
     category = ensure_category("Grains")
     make_item("Basmati Rice", category=category, unit=unit)
     other = make_item("Moong Dal", category=category, unit=unit)
 
-    for user in (admin_user, store_manager):
-        bearer(api, user)
-        for duplicate in ("basmati rice", "BASMATI RICE", "  Basmati   Rice  "):
-            res = api.post(
-                ITEMS,
-                {"name": duplicate, "category": category.pk, "unit": unit.pk},
-                format="json",
-            )
-            assert res.status_code == 400
-            assert "name" in res.json()
+    bearer(api, admin_user)
+    for duplicate in ("basmati rice", "BASMATI RICE", "  Basmati   Rice  "):
+        res = api.post(
+            ITEMS,
+            {"name": duplicate, "category": category.pk, "unit": unit.pk},
+            format="json",
+        )
+        assert res.status_code == 400
+        assert "name" in res.json()
 
-            patch_res = api.patch(f"{ITEMS}{other.pk}/", {"name": duplicate}, format="json")
-            assert patch_res.status_code == 400
-            assert "name" in patch_res.json()
+        patch_res = api.patch(f"{ITEMS}{other.pk}/", {"name": duplicate}, format="json")
+        assert patch_res.status_code == 400
+        assert "name" in patch_res.json()
 
     assert Item.objects.count() == 2
     assert CatalogEvent.objects.count() == 0
@@ -403,11 +413,11 @@ def test_audit_log_records_one_event_per_write_and_none_on_failed_write(
 ):
     category = ensure_category("Pulses")
     unit = ensure_unit("kg", "Kilogram", True)
-    bearer(api, admin_user)
-
-    # Failed writes (400 and 403) create zero events.
-    assert api.post(VENDORS, {"name": "   "}, format="json").status_code == 400
+    # Failed writes (403 and 400) create zero events.
+    bearer(api, store_manager)
     assert api.post(UNITS, {"code": "tin", "name": "Tin"}, format="json").status_code == 403
+    bearer(api, admin_user)
+    assert api.post(VENDORS, {"name": "   "}, format="json").status_code == 400
     assert CatalogEvent.objects.count() == 0
 
     vendor_res = api.post(
@@ -419,7 +429,6 @@ def test_audit_log_records_one_event_per_write_and_none_on_failed_write(
     vendor_patch = api.patch(f"{VENDORS}{vendor_id}/", {"phone": ""}, format="json")
     assert vendor_patch.status_code == 200
 
-    bearer(api, store_manager)
     item_res = api.post(
         ITEMS,
         {
@@ -451,7 +460,7 @@ def test_audit_log_records_one_event_per_write_and_none_on_failed_write(
         {"phone": ["9900112233", ""]},
     )
     assert (events[2].actor, events[2].action, events[2].model_name) == (
-        store_manager,
+        admin_user,
         CatalogEvent.Action.CREATE,
         "Item",
     )

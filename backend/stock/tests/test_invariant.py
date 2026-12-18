@@ -120,10 +120,10 @@ class Game:
         return post(self.clients["store"], WASTAGE, entry(self.rows(reason="rats")))
 
     def adjust(self):
-        place = self.random.choice([None, *[mess.pk for mess in self.messes]])
+        # Only the store is adjusted: nobody adjusts the stock of a mess.
         direction = self.random.choice(["INCREASE", "DECREASE"])
         rows = self.rows(reason="count", direction=direction)
-        return post(self.clients["admin"], ADJUSTMENTS, entry(rows, mess=place))
+        return post(self.clients["store"], ADJUSTMENTS, entry(rows))
 
     def answer(self, type_, status, actions, client=None):
         pk = self.any_row(type=type_, status=status)

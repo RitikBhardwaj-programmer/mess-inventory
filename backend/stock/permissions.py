@@ -7,7 +7,7 @@ cannot change gives 403.
 
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import PermissionDenied
 
 from accounts.models import User
 from accounts.permissions import limit_to_own_mess
@@ -39,8 +39,7 @@ def entry_mess(user, data):
     """The location of a new entry: a mess, or None for the store.
 
     A Mess Manager always writes to their own mess and may leave `mess` out. A Store Manager
-    always writes to the store. The Admin must say where, so that a forgotten field does not
-    silently become a store entry.
+    always writes to the store. The Admin makes no entries (the views refuse it first).
     """
     if user.role == Role.MESS_MANAGER:
         mess_id = data.get("mess", user.mess_id)
@@ -53,14 +52,7 @@ def entry_mess(user, data):
             raise PermissionDenied("A Store Manager cannot change a mess's stock.")
         return None
 
-    if "mess" not in data:
-        raise ValidationError({"mess": ["Send the mess, or null for the store."]})
-    if data["mess"] is None:
-        return None
-    mess = Mess.objects.filter(pk=data["mess"]).first()
-    if mess is None:
-        raise ValidationError({"mess": ["This mess does not exist."]})
-    return mess
+    raise PermissionDenied("Only the Store Manager and the Mess Managers make stock entries.")
 
 
 def may_correct(user, movement):

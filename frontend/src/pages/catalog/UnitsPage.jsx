@@ -12,7 +12,7 @@ const EMPTY_UNIT = { code: '', name: '', allows_decimal: true };
 
 export default function UnitsPage() {
   const { user, api } = useAuth();
-  const canEdit = user.role === 'STORE_MANAGER';
+  const canEdit = user.role === 'ADMIN';
   const state = useApiGet('/api/units/');
   const action = useAction();
   const removeAction = useAction();
@@ -133,7 +133,7 @@ export default function UnitsPage() {
         <p className="meta">
           {canEdit
             ? 'Add or edit measurement units. An unused unit can be deleted.'
-            : 'Read-only list. Only the Store Manager can add or edit units.'}
+            : 'Read-only list. Only the Admin can add or edit units.'}
         </p>
         {canEdit && (
           <button type="button" onClick={openCreate}>

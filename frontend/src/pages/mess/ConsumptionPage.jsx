@@ -15,17 +15,9 @@ function isZeroText(raw) {
   return /^0+(?:\.0+)?$/.test(text);
 }
 
-export default function ConsumptionPage({ embedded = false } = {}) {
+export default function ConsumptionPage() {
   const { user, api } = useAuth();
-  const isAdmin = user.role === 'ADMIN';
-
-  const messesState = useApiGet(isAdmin ? '/api/messes/' : null);
-  const messes = messesState.data || [];
-
-  const [selectedMess, setSelectedMess] = useState(() => (isAdmin ? '' : String(user.mess)));
-  const messId = isAdmin
-    ? selectedMess || (messes[0] ? String(messes[0].id) : '')
-    : String(user.mess);
+  const messId = String(user.mess);
 
   const [date, setDate] = useState(() => today());
   const [note, setNote] = useState('');
@@ -39,7 +31,6 @@ export default function ConsumptionPage({ embedded = false } = {}) {
     messId ? `/api/stock/balances/messes/${messId}/?in_stock=true` : null,
   );
   const consumeParams = new URLSearchParams({ type: 'CONSUME', date_from: date, date_to: date });
-  if (isAdmin && messId) consumeParams.set('mess', messId);
   const existingState = useApiGet(
     messId ? `/api/stock/movements/?${consumeParams.toString()}` : null,
     { allPages: true },
@@ -141,7 +132,6 @@ export default function ConsumptionPage({ embedded = false } = {}) {
       note: note.trim(),
       rows: toSend,
     };
-    if (isAdmin) body.mess = Number(messId);
 
     let saved = null;
     const ok = await action.run(async () => {
@@ -163,39 +153,15 @@ export default function ConsumptionPage({ embedded = false } = {}) {
     }
   }
 
-  const loading = messesState.loading || balancesState.loading || existingState.loading;
-  const loadError = messesState.error || balancesState.error || existingState.error;
-  const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
+  const loading = balancesState.loading || existingState.loading;
+  const loadError = balancesState.error || existingState.error;
+  const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['date', 'note']);
 
   const content = (
     <>
       <Notice>{notice}</Notice>
       <form onSubmit={submit}>
         <div className="form-grid">
-          {isAdmin && (
-            <label>
-              Mess
-              <select
-                required
-                value={messId}
-                onChange={(e) => {
-                  setSelectedMess(e.target.value);
-                  setQuantities({});
-                  setLocalItemErrors({});
-                  action.clear();
-                }}
-              >
-                {messes.length === 0 && <option value="">Choose a mess</option>}
-                {messes.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                    {m.is_active ? '' : ' (inactive)'}
-                  </option>
-                ))}
-              </select>
-              <FieldError messages={action.fieldErrors.mess} />
-            </label>
-          )}
           <label>
             Date
             <input
@@ -214,7 +180,7 @@ export default function ConsumptionPage({ embedded = false } = {}) {
             <FieldError messages={action.fieldErrors.date} />
           </label>
           <label>
-            Note {isAdmin ? '(required if older than 3 days)' : '(optional)'}
+            Note (optional)
             <input
               type="text"
               maxLength={500}
@@ -234,7 +200,6 @@ export default function ConsumptionPage({ embedded = false } = {}) {
           loading={loading}
           error={loadError}
           onRetry={() => {
-            if (isAdmin) messesState.reload();
             balancesState.reload();
             existingState.reload();
           }}
@@ -313,5 +278,5 @@ export default function ConsumptionPage({ embedded = false } = {}) {
     </>
   );
 
-  return embedded ? content : <PageFrame title="Daily consumption">{content}</PageFrame>;
+  return <PageFrame title="Daily consumption">{content}</PageFrame>;
 }

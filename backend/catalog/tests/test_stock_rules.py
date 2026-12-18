@@ -46,8 +46,9 @@ def move(store_manager):
 
 
 @pytest.fixture
-def store(api, store_manager):
-    bearer(api, store_manager)
+def store(api, admin_user):
+    """The Admin: the only role that edits units and items."""
+    bearer(api, admin_user)
     return api
 
 

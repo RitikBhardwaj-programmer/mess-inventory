@@ -13,11 +13,9 @@ function blankRow(key) {
   return { key, item: '', quantity: '', direction: 'DECREASE', reason: '' };
 }
 
-export default function AdjustmentPage({ embedded = false } = {}) {
+export default function AdjustmentPage() {
   const { user, api } = useAuth();
-  const isAdmin = user.role === 'ADMIN';
 
-  const [location, setLocation] = useState('store');
   const [date, setDate] = useState(() => today());
   const [note, setNote] = useState('');
   const [rows, setRows] = useState(() => [blankRow(1)]);
@@ -25,12 +23,8 @@ export default function AdjustmentPage({ embedded = false } = {}) {
   const [notice, setNotice] = useState('');
 
   const action = useAction();
-  const messesState = useApiGet(isAdmin ? '/api/messes/' : null);
   const itemsState = useApiGet('/api/items/');
-
-  const balancePath =
-    location === 'store' ? '/api/stock/balances/store/' : `/api/stock/balances/messes/${location}/`;
-  const balancesState = useApiGet(balancePath);
+  const balancesState = useApiGet('/api/stock/balances/store/');
 
   const stockMap = new Map(
     (balancesState.data || []).map((row) => [String(row.item), row.balance]),
@@ -87,9 +81,6 @@ export default function AdjustmentPage({ embedded = false } = {}) {
         reason: r.reason.trim(),
       })),
     };
-    if (isAdmin) {
-      body.mess = location === 'store' ? null : Number(location);
-    }
 
     let saved = null;
     const ok = await action.run(async () => {
@@ -105,9 +96,9 @@ export default function AdjustmentPage({ embedded = false } = {}) {
     }
   }
 
-  const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
+  const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['date', 'note']);
 
-  const prereqError = messesState.error || itemsState.error || balancesState.error;
+  const prereqError = itemsState.error || balancesState.error;
 
   const content = (
     <>
@@ -116,34 +107,12 @@ export default function AdjustmentPage({ embedded = false } = {}) {
         loading={false}
         error={prereqError}
         onRetry={() => {
-          if (isAdmin) messesState.reload();
           itemsState.reload();
           balancesState.reload();
         }}
       >
         <form onSubmit={submit}>
           <div className="form-grid">
-            {isAdmin && (
-              <label>
-                Location
-                <select
-                  value={location}
-                  onChange={(e) => {
-                    setLocation(e.target.value);
-                    action.clear();
-                  }}
-                >
-                  <option value="store">Store</option>
-                  {(messesState.data || []).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                      {m.is_active ? '' : ' (inactive)'}
-                    </option>
-                  ))}
-                </select>
-                <FieldError messages={action.fieldErrors.mess} />
-              </label>
-            )}
             <label>
               Date
               <input
@@ -157,7 +126,7 @@ export default function AdjustmentPage({ embedded = false } = {}) {
               <FieldError messages={action.fieldErrors.date} />
             </label>
             <label>
-              Note {isAdmin ? '(required if older than 3 days)' : '(optional)'}
+              Note (optional)
               <input
                 type="text"
                 maxLength={500}
@@ -190,5 +159,5 @@ export default function AdjustmentPage({ embedded = false } = {}) {
     </>
   );
 
-  return embedded ? content : <PageFrame title="Stock adjustment">{content}</PageFrame>;
+  return <PageFrame title="Stock adjustment">{content}</PageFrame>;
 }

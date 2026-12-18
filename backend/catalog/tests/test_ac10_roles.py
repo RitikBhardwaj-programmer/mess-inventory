@@ -50,14 +50,14 @@ def catalog_targets(mess_a):
 
 ROLE_MATRIX = [
     # (resource, role, list_get, post, detail_get, patch, put, delete)
-    ("units", "ADMIN", 200, 403, 200, 403, 403, 403),
-    ("units", "STORE_MANAGER", 200, 201, 200, 200, 405, 204),
+    ("units", "ADMIN", 200, 201, 200, 200, 405, 204),
+    ("units", "STORE_MANAGER", 200, 403, 200, 403, 403, 403),
     ("units", "MESS_MANAGER", 200, 403, 200, 403, 403, 403),
     ("categories", "ADMIN", 200, 201, 200, 200, 405, 405),
     ("categories", "STORE_MANAGER", 200, 403, 200, 403, 403, 403),
     ("categories", "MESS_MANAGER", 200, 403, 200, 403, 403, 403),
     ("items", "ADMIN", 200, 201, 200, 200, 405, 405),
-    ("items", "STORE_MANAGER", 200, 201, 200, 200, 405, 405),
+    ("items", "STORE_MANAGER", 200, 403, 200, 403, 403, 403),
     ("items", "MESS_MANAGER", 200, 403, 200, 403, 403, 403),
     ("messes", "ADMIN", 200, 201, 200, 200, 405, 405),
     ("messes", "STORE_MANAGER", 200, 403, 200, 403, 403, 403),

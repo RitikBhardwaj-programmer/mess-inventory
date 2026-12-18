@@ -3,7 +3,7 @@
 import pytest
 
 from stock.models import StockMovement
-from stock.tests.helpers import ISSUES, MOVEMENTS, STOCK, entry, post, save
+from stock.tests.helpers import ISSUES, MOVEMENTS, STOCK, entry, post
 
 pytestmark = pytest.mark.django_db
 
@@ -94,9 +94,9 @@ def test_ac3_an_issue_row_is_never_added_for_the_mess(receive, send, mess_a, ric
     assert StockMovement.objects.filter(type="ISSUE").count() == 1
 
 
-def test_ac3_admin_can_issue_too(receive, admin, mess_a, rice, store_stock):
+def test_ac3_the_admin_cannot_issue(receive, admin, mess_a, rice, store_stock):
     receive({rice: 10})
 
-    save(admin, ISSUES, {rice: 4}, mess=mess_a.pk)
+    post(admin, ISSUES, entry({rice: 4}, mess=mess_a.pk), expect=403)
 
-    assert store_stock() == {"Rice": 6}
+    assert store_stock() == {"Rice": 10}

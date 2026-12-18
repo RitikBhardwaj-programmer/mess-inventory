@@ -317,11 +317,10 @@ def test_saves_with_the_items_in_another_order_do_not_deadlock(
     assert store_stock() == {"Rice": 4 * rounds, "Dal": 4 * rounds, "Eggs": 4 * rounds}
 
 
-def test_an_admin_issues_to_a_mess_while_its_manager_is_activated(
-    overlap, receive, admin, mess_b, rice
-):
-    """The issue holds the mess and needs the row of its Admin at commit; the activation holds
-    the rows of the Admins and needs the mess."""
+def test_an_issue_to_a_mess_while_its_manager_is_activated(overlap, receive, store, mess_b, rice):
+    """The issue holds the mess and needs the row of its author at commit; the activation holds
+    the rows of the Admins and needs the mess. (Issues came from the Admin too before
+    2026-12-18; now only the Store Manager issues.)"""
     receive({rice: 10})
     manager = make_user("mess.b", role=User.Role.MESS_MANAGER, mess=mess_b, is_active=False)
     second_admin = client_for(make_user("admin2"))
@@ -329,7 +328,7 @@ def test_an_admin_issues_to_a_mess_while_its_manager_is_activated(
     results = overlap(
         services,
         "_lock_items",
-        lambda: post(admin, ISSUES, entry({rice: 1}, mess=mess_b.pk)),
+        lambda: post(store, ISSUES, entry({rice: 1}, mess=mess_b.pk)),
         lambda: post(second_admin, f"{USERS}{manager.pk}/activate/"),
     )
 
@@ -405,16 +404,15 @@ def test_the_first_movement_waits_for_a_unit_change_and_uses_the_new_unit(
 
 
 def test_whole_numbers_only_waits_for_a_decimal_movement_and_is_refused(
-    overlap, store, store_manager, vendor, rice
+    overlap, store, admin, vendor, rice
 ):
-    second_tab = client_for(store_manager)
     url = f"/api/units/{rice.unit_id}/"
 
     results = overlap(
         services,
         "_whole_number_units",
         lambda: post(store, RECEIPTS, entry({rice: "1.5"}, vendor=vendor.pk)),
-        lambda: second_tab.patch(url, {"allows_decimal": False}, format="json"),
+        lambda: admin.patch(url, {"allows_decimal": False}, format="json"),
     )
 
     assert codes(results) == [201, 400]
@@ -423,15 +421,14 @@ def test_whole_numbers_only_waits_for_a_decimal_movement_and_is_refused(
 
 
 def test_a_decimal_movement_waits_for_whole_numbers_only_and_is_refused(
-    overlap, store, store_manager, vendor, rice
+    overlap, store, admin, vendor, rice
 ):
-    second_tab = client_for(store_manager)
     url = f"/api/units/{rice.unit_id}/"
 
     results = overlap(
         catalog_services,
         "record_event",
-        lambda: second_tab.patch(url, {"allows_decimal": False}, format="json"),
+        lambda: admin.patch(url, {"allows_decimal": False}, format="json"),
         lambda: post(store, RECEIPTS, entry({rice: "1.5"}, vendor=vendor.pk)),
     )
 

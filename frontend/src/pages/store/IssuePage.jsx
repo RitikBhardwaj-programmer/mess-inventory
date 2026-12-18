@@ -13,7 +13,7 @@ function blankRow(key) {
   return { key, item: '', quantity: '' };
 }
 
-export default function IssuePage({ embedded = false } = {}) {
+export default function IssuePage() {
   const { user, api } = useAuth();
   const messesState = useApiGet('/api/messes/?is_active=true');
   const itemsState = useApiGet('/api/items/?is_active=true');
@@ -137,7 +137,7 @@ export default function IssuePage({ embedded = false } = {}) {
               <FieldError messages={action.fieldErrors.date} />
             </label>
             <label>
-              Note {user.role === 'ADMIN' ? '(required if older than 3 days)' : '(optional)'}
+              Note (optional)
               <input
                 type="text"
                 maxLength={500}
@@ -168,5 +168,5 @@ export default function IssuePage({ embedded = false } = {}) {
     </>
   );
 
-  return embedded ? content : <PageFrame title="Issue to a mess">{content}</PageFrame>;
+  return <PageFrame title="Issue to a mess">{content}</PageFrame>;
 }

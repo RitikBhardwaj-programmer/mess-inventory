@@ -53,20 +53,20 @@ def at_once(*calls):
     return results
 
 
-def _store_clients():
-    # Bypassing the single-active-store-manager constraint isn't needed: two requests with the
-    # same authenticated Store Manager user simulate double-click / concurrent tabs.
-    store = make_user("store", role=User.Role.STORE_MANAGER)
+def _admin_clients():
+    # Two requests with the same Admin (the only role that writes units and items) simulate a
+    # double click or two open tabs.
+    admin = make_user("admin", role=User.Role.ADMIN)
     clients = []
     for _ in range(2):
         client = APIClient()
-        bearer(client, store)
+        bearer(client, admin)
         clients.append(client)
     return clients
 
 
 def test_two_requests_cannot_both_create_the_same_unit():
-    c1, c2 = _store_clients()
+    c1, c2 = _admin_clients()
 
     responses = at_once(
         lambda: c1.post(
@@ -88,7 +88,7 @@ def test_two_requests_cannot_both_create_the_same_unit():
 
 
 def test_two_requests_cannot_create_units_when_code_matches_other_name():
-    c1, c2 = _store_clients()
+    c1, c2 = _admin_clients()
 
     responses = at_once(
         lambda: c1.post(
@@ -140,11 +140,7 @@ def test_the_second_of_two_open_unit_transactions_waits_and_then_fails(monkeypat
 
 
 def test_two_requests_cannot_create_duplicate_item_ignoring_case():
-    admin = make_user("admin", role=User.Role.ADMIN)
-    store = make_user("store", role=User.Role.STORE_MANAGER)
-    c1, c2 = APIClient(), APIClient()
-    bearer(c1, admin)
-    bearer(c2, store)
+    c1, c2 = _admin_clients()
 
     category = Category.objects.create(name="Grains")
     unit = Unit.objects.create(code="kg", name="Kilogram", allows_decimal=True)

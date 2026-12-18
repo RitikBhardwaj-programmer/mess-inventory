@@ -1,12 +1,13 @@
 """AC6: a Mess Manager cannot read or change another mess's stock data. It answers 404."""
 
+from decimal import Decimal
+
 import pytest
 
 from accounts.models import User
 from accounts.tests.helpers import USERS, client_for, make_user
 from stock.models import StockMovement
 from stock.tests.helpers import (
-    ADJUSTMENTS,
     CONSUMPTION,
     MOVEMENTS,
     RETURNS,
@@ -18,13 +19,14 @@ from stock.tests.helpers import (
     mess_balance_url,
     post,
     save,
+    through_service,
 )
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def mess_a_rows(stock_mess, receive, store, send, mess, admin, mess_a, rice):
+def mess_a_rows(stock_mess, receive, store, send, mess, admin_user, mess_a, rice):
     """One row of every kind at Mess A, and one at the store: {name: id}."""
     [accepted] = stock_mess({rice: 40})
     receive({rice: 50})
@@ -32,8 +34,9 @@ def mess_a_rows(stock_mess, receive, store, send, mess, admin, mess_a, rice):
     [eaten] = save(mess, CONSUMPTION, {rice: 1})
     [wasted] = save(mess, WASTAGE, [{"item": rice.pk, "quantity": "1", "reason": "spoiled"}])
     [returned] = save(mess, RETURNS, {rice: 1})
-    row = {"item": rice.pk, "quantity": "1", "direction": "INCREASE", "reason": "count"}
-    [adjusted] = save(admin, ADJUSTMENTS, [row], mess=mess_a.pk)
+    # No API makes a mess adjustment any more, but older rows (from the Admin) exist.
+    row = {"item": rice, "quantity": Decimal("1"), "direction": "INCREASE", "reason": "count"}
+    [adjusted] = through_service(admin_user, "adjustment", [row], mess=mess_a)
     url = f"{MOVEMENTS}{wasted['id']}/correct/"
     [reversal] = post(mess, url, correction(), expect=201).json()["movements"]
     rows = {

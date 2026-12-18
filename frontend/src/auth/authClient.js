@@ -28,7 +28,9 @@ async function readBody(response) {
 function jsonInit(method, body, extraHeaders = {}) {
   const headers = { Accept: 'application/json', ...extraHeaders };
   const init = { method, headers, credentials: 'same-origin' };
-  if (body !== undefined) {
+  if (body instanceof FormData) {
+    init.body = body; // A file upload: the browser sets the multipart Content-Type itself.
+  } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(body);
   }

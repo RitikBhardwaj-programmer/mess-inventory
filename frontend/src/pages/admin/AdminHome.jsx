@@ -118,7 +118,7 @@ export default function AdminHome() {
 
             <div className="section-head">
               <h2>Low stock</h2>
-              <Link to="/admin/entries/new">Record receipt</Link>
+              <Link to="/admin/items">Items</Link>
             </div>
             <DataTable
               columns={lowCols}

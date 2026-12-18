@@ -32,12 +32,13 @@ ROLES = ["ADMIN", "STORE_MANAGER", "MESS_MANAGER"]
 
 # Route name: the answer to a valid POST for Admin, Store Manager, Mess Manager of that mess.
 POST_MATRIX = {
-    "stock-receipt": (201, 201, 403),
-    "stock-issue": (201, 201, 403),
-    "stock-return": (201, 403, 201),
-    "stock-consumption": (201, 403, 201),
-    "stock-wastage": (201, 403, 201),  # At a mess. The store: test below.
-    "stock-adjustment": (201, 403, 403),  # At a mess. The store: test below.
+    # The Admin makes no entries; nobody adjusts the stock of a mess.
+    "stock-receipt": (403, 201, 403),
+    "stock-issue": (403, 201, 403),
+    "stock-return": (403, 403, 201),
+    "stock-consumption": (403, 403, 201),
+    "stock-wastage": (403, 403, 201),  # At a mess. The store: test below.
+    "stock-adjustment": (403, 403, 403),  # At a mess. The store: test below.
     "stock-issue-accept": (403, 403, 200),
     "stock-issue-dispute": (403, 403, 200),
     "stock-issue-cancel": (200, 200, 403),
@@ -63,6 +64,9 @@ GET_MATRIX = {
     "stock-store-balance": (200, 200, 403),
     "stock-mess-balance": (200, 403, 200),
 }
+# Routes with both GET and POST, so outside the one-method tables. Their role tests:
+# the bill route in test_receipt_bill.py (`test_who_may_attach_and_download`, `..._other_methods`).
+OWN_TESTS = {"stock-movement-bill"}
 
 
 @pytest.fixture
@@ -137,7 +141,8 @@ def send_request(client, method, url, body):
 def test_ac10_the_tables_cover_every_route(targets):
     routes = {pattern.name for pattern in urlpatterns}
 
-    assert routes == set(POST_MATRIX) | set(GET_MATRIX) == set(targets)
+    assert routes - OWN_TESTS == set(POST_MATRIX) | set(GET_MATRIX) == set(targets)
+    assert OWN_TESTS <= routes
 
 
 @pytest.mark.parametrize("role", ROLES)
@@ -175,18 +180,18 @@ def test_ac10_anonymous_and_temporary_password_reach_nothing(targets, mess_b):
 
 
 @pytest.mark.parametrize("url", [WASTAGE, ADJUSTMENTS])
-def test_ac10_only_the_store_manager_and_the_admin_change_the_store_stock(
+def test_ac10_only_the_store_manager_changes_the_store_stock(
     receive, admin, store, mess, rice, url, store_stock
 ):
     receive({rice: 10})
     rows = [{"item": rice.pk, "quantity": "1", "reason": "count", "direction": "DECREASE"}]
 
     post(mess, url, entry(rows, mess=None), expect=403)
+    post(admin, url, entry(rows, mess=None), expect=403)
     assert store_stock() == {"Rice": 10}
     save(store, url, rows)
     save(store, url, rows, mess=None)
-    save(admin, url, rows, mess=None)
-    assert store_stock() == {"Rice": 7}
+    assert store_stock() == {"Rice": 8}
 
 
 def test_ac10_the_api_never_shows_an_email(receive, stock_mess, store, mess, admin, rice):

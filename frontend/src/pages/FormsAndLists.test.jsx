@@ -90,29 +90,6 @@ describe('row errors', () => {
     expect(screen.queryByText('Only 3 kg in stock.')).toBeNull();
     expect(screen.queryByText('Check the marked rows below.')).toBeNull();
   });
-
-  test('of one mess do not show for another mess', async () => {
-    open(ADMIN, '/admin/entries/new?kind=consumption', async (path, init) => {
-      if (init?.method === 'POST') {
-        throw new ApiError(400, { rows: { 0: { quantity: ['Only 3 kg in stock.'] } } });
-      }
-      if (path === '/api/messes/') return MESSES;
-      if (path.startsWith('/api/stock/balances/')) {
-        return [
-          { item: 1, item_name: 'Rice', unit_code: 'kg', allows_decimal: true, balance: '3.000' },
-        ];
-      }
-      if (path.startsWith('/api/stock/movements/')) return { count: 0, results: [] };
-      return [];
-    });
-    fireEvent.change(await screen.findByLabelText('Used (kg)'), { target: { value: '9' } });
-    submit('Save consumption');
-    await screen.findByText('Only 3 kg in stock.');
-
-    fireEvent.change(screen.getByLabelText('Mess'), { target: { value: '8' } });
-    await screen.findByLabelText('Used (kg)');
-    expect(screen.queryByText('Only 3 kg in stock.')).toBeNull();
-  });
 });
 
 describe('request ID', () => {

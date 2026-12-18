@@ -6,7 +6,8 @@ import re
 import pytest
 from rest_framework.exceptions import ValidationError
 
-from accounts.tests.helpers import CSRF, DOMAIN, LOGIN, PASSWORD, USERS, client_for
+from accounts.models import User
+from accounts.tests.helpers import CSRF, DOMAIN, LOGIN, PASSWORD, USERS, client_for, make_user
 from catalog.models import Mess
 from catalog.tests.helpers import ITEMS, make_item, make_vendor
 from config.fields import IdField
@@ -78,8 +79,8 @@ def test_every_endpoint_refuses_an_id_that_is_not_an_integer(
     odd_row = [{"item": odd(rice.pk), "quantity": "1"}]
     answers = {
         "user mess": request(admin, USERS, {**user, "mess": odd(mess_a.pk)}),
-        "item category": request(store, ITEMS, dal),
-        "item unit": request(store, f"{ITEMS}{rice.pk}/", {"unit": odd(rice.unit_id)}, "patch"),
+        "item category": request(admin, ITEMS, dal),
+        "item unit": request(admin, f"{ITEMS}{rice.pk}/", {"unit": odd(rice.unit_id)}, "patch"),
         "receipt vendor": request(store, RECEIPTS, entry({rice: 1}, vendor=odd(vendor.pk))),
         "receipt item": request(store, RECEIPTS, entry(odd_row, vendor=vendor.pk)),
         "issue mess": request(store, ISSUES, entry({rice: 1}, mess=odd(mess_a.pk))),
@@ -88,7 +89,9 @@ def test_every_endpoint_refuses_an_id_that_is_not_an_integer(
     }
     # Last: the wastage needs stock at the mess, so only the odd id can be tried.
     if refused:
-        answers["wastage mess"] = request(admin, WASTAGE, entry(waste, mess=odd(mess_a.pk)))
+        # The new user above was refused, so Mess A has no manager yet.
+        mess = client_for(make_user("mess.a", role=User.Role.MESS_MANAGER, mess=mess_a))
+        answers["wastage mess"] = request(mess, WASTAGE, entry(waste, mess=odd(mess_a.pk)))
 
     codes = {name: answer.status_code for name, answer in answers.items()}
     assert all((code == 400) is refused and code < 500 for code in codes.values()), codes

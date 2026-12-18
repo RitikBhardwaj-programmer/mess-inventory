@@ -90,15 +90,12 @@ def test_ac5_a_corrected_consumption_frees_the_date(stock_mess, mess, rice, mess
     assert mess_stock() == {"Rice": 28}
 
 
-def test_ac5_admin_enters_consumption_for_a_named_mess(stock_mess, admin, mess_a, rice, mess_stock):
+def test_ac5_the_admin_cannot_enter_consumption(stock_mess, admin, mess_a, rice, mess_stock):
     stock_mess({rice: 40})
 
-    save(admin, CONSUMPTION, {rice: 10}, mess=mess_a.pk)
+    post(admin, CONSUMPTION, entry({rice: 10}, mess=mess_a.pk), expect=403)
 
-    assert mess_stock() == {"Rice": 30}
-    assert list(post(admin, CONSUMPTION, entry({rice: 1}), expect=400).json()) == ["mess"]
-    body = entry({rice: 1}, mess=999999)
-    assert list(post(admin, CONSUMPTION, body, expect=400).json()) == ["mess"]
+    assert mess_stock() == {"Rice": 40}
 
 
 # --- Inactive items with stock left ---
@@ -140,9 +137,9 @@ def test_wastage_lowers_only_the_stock_of_its_location(
     assert (row["type"], row["mess"], row["reason"]) == ("WASTE", mess_a.pk, "spoiled")
     assert (store_stock(), mess_stock()) == ({"Rice": 9}, {"Rice": 38})
 
-    save(admin, WASTAGE, rows("3", "fire"), mess=None)
-    save(admin, WASTAGE, rows("4", "fire"), mess=mess_a.pk)
-    assert (store_stock(), mess_stock()) == ({"Rice": 6}, {"Rice": 34})
+    post(admin, WASTAGE, entry(rows("3", "fire"), mess=None), expect=403)
+    post(admin, WASTAGE, entry(rows("4", "fire"), mess=mess_a.pk), expect=403)
+    assert (store_stock(), mess_stock()) == ({"Rice": 9}, {"Rice": 38})
 
 
 def test_adjustment_goes_both_ways(stock_mess, store, admin, mess_a, rice, mess_stock, store_stock):
@@ -154,13 +151,23 @@ def test_adjustment_goes_both_ways(stock_mess, store, admin, mess_a, rice, mess_
 
     save(store, ADJUSTMENTS, rows("INCREASE", "7"))
     save(store, ADJUSTMENTS, rows("DECREASE", "2"))
-    save(admin, ADJUSTMENTS, rows("DECREASE", "40"), mess=mess_a.pk)
-    assert (store_stock(), mess_stock()) == ({"Rice": 5}, {})
+    assert (store_stock(), mess_stock()) == ({"Rice": 5}, {"Rice": 40})
 
     errors = post(store, ADJUSTMENTS, entry(rows("DECREASE", "5.001")), expect=400).json()
     assert errors == {"rows": {"0": {"quantity": ["Only 5 kg in stock."]}}}
-    save(admin, ADJUSTMENTS, rows("INCREASE", "3"), mess=mess_a.pk)
-    assert (store_stock(), mess_stock()) == ({"Rice": 5}, {"Rice": 3})
+
+
+def test_nobody_adjusts_the_stock_of_a_mess(
+    stock_mess, store, mess, admin, mess_a, rice, mess_stock
+):
+    """User decision 2026-12-18: mess stock changes only by issues, returns, consumption, wastage
+    and corrections."""
+    stock_mess({rice: 40})
+    rows = [{"item": rice.pk, "quantity": "2", "direction": "DECREASE", "reason": "count"}]
+
+    for client in (store, mess, admin):
+        post(client, ADJUSTMENTS, entry(rows, mess=mess_a.pk), expect=403)
+    assert mess_stock() == {"Rice": 40}
 
 
 def test_wastage_above_the_stock_is_refused(receive, store, rice, store_stock):
@@ -191,11 +198,12 @@ def test_adjustment_needs_a_direction(receive, store, rice):
 
 
 @pytest.mark.parametrize("url", [WASTAGE, ADJUSTMENTS])
-def test_the_admin_must_name_the_location(receive, admin, rice, url):
+def test_the_admin_cannot_waste_or_adjust_anywhere(receive, admin, rice, url):
     receive({rice: 10})
     rows = [{"item": rice.pk, "quantity": "1", "direction": "DECREASE", "reason": "count"}]
 
-    assert list(post(admin, url, entry(rows), expect=400).json()) == ["mess"]
+    post(admin, url, entry(rows), expect=403)
+    post(admin, url, entry(rows, mess=None), expect=403)
     assert StockMovement.objects.count() == 1
 
 

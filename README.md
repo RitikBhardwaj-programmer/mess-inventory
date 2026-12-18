@@ -112,15 +112,16 @@ Never set `DEMO_DATA=true` on a production or real database. The command refuses
 ## Screens
 
 - **Admin (`/admin`)**: Dashboard (low stock, disputes, pending handovers, messes missing yesterday's
-  consumption, store stock), Disputes (`/admin/disputes`), New stock entry (`/admin/entries/new`),
-  History (`/admin/history`), Reports with CSV/Excel/PDF downloads (`/admin/reports/:report`),
-  Items, Categories, Units (read-only), Messes, Vendors, Users.
-- **Store Manager (`/store`)**: Home (pending returns, low stock), Record receipt with inline New
-  item (`/store/receipts/new`), Issue to a mess (`/store/issues/new`), Returns (`/store/returns`),
-  Wastage, Adjustment, Store stock, History, Items, Units.
+  consumption, store stock), Disputes (`/admin/disputes`), History (`/admin/history`), Reports
+  with CSV/Excel/PDF downloads (`/admin/reports/:report`), Items, Categories, Units, Messes,
+  Vendors, Users. The Admin makes no stock entries; it cancels, resolves and corrects them.
+- **Store Manager (`/store`)**: Home (pending returns, low stock), Record receipt with an optional
+  vendor bill or challan (`/store/receipts/new`), Issue to a mess (`/store/issues/new`), Returns
+  (`/store/returns`), Wastage, Adjustment, Store stock, History, Reports (issues, store ledger,
+  store losses), Items and Units (read-only).
 - **Mess Manager (`/mess`)**: Home (pending issues with Accept/Accept all/Dispute, today's
   consumption reminder, mess stock), Daily consumption (`/mess/consumption`), Return stock,
-  Wastage, Mess stock, History.
+  Wastage, Mess stock, History, Reports (own mess only).
 
 ## Known limits
 

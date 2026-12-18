@@ -1,6 +1,9 @@
-"""AC11: no future date; at most 3 days back; older only for the Admin, with a note."""
+"""AC11: no future date; at most 3 days back. The Admin makes no entries; only an Admin
+correction can reach an older date, with a note."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 
@@ -68,18 +71,14 @@ def test_ac11_managers_can_backdate_3_days_and_no_more(request, entries, kind):
 
 
 @pytest.mark.parametrize("kind", KINDS)
-def test_ac11_admin_can_enter_an_older_date_only_with_a_note(admin, entries, kind):
+def test_ac11_the_admin_cannot_make_an_entry_of_any_date(admin, entries, kind):
     url, rows, _, fields = entries[kind]
+    before = StockMovement.objects.count()
 
-    for note in ({}, {"note": ""}, {"note": "  "}):
-        body = entry(rows, date=days_ago(4), **fields, **note)
-        assert list(post(admin, url, body, expect=400).json()) == ["note"]
-    body = entry(rows, date=days_ago(-1), note="tomorrow", **fields)
-    assert list(post(admin, url, body, expect=400).json()) == ["date"]
-
-    [row] = save(admin, url, rows, date=days_ago(400), note="found an old bill", **fields)
-    assert row["date"] == days_ago(400)
-    assert row["note"] == "found an old bill"
+    for date in (days_ago(0), days_ago(4), days_ago(400)):
+        body = entry(rows, date=date, note="found an old bill", **fields)
+        post(admin, url, body, expect=403)
+    assert StockMovement.objects.count() == before
 
 
 @pytest.mark.parametrize("date", ["", None, "16/12/2026", "2026-02-30", "today"])
@@ -112,9 +111,19 @@ def test_ac11_a_backdated_entry_is_checked_against_the_current_stock(
 
 
 @pytest.fixture
-def old_receipt(admin, vendor, rice):
-    [row] = save(admin, RECEIPTS, {rice: 10}, vendor=vendor.pk, date=days_ago(4), note="late bill")
-    return f"{MOVEMENTS}{row['id']}/correct/"
+def old_receipt(admin_user, vendor, rice):
+    """A receipt of 4 days ago. No API entry can make one now, but older data (rows from before
+    this rule, the demo seed) has them, so it is made through the service."""
+    data = {
+        "request_id": uuid4(),
+        "date": services.today() - timedelta(days=4),
+        "vendor": vendor,
+        "invoice_no": "",
+        "note": "late bill",
+        "rows": [{"item": rice, "quantity": Decimal("10")}],
+    }
+    movements, _ = services.receipt(admin_user, data)
+    return f"{MOVEMENTS}{movements[0].pk}/correct/"
 
 
 def test_ac11_only_the_admin_corrects_an_old_row_and_the_note_is_required(

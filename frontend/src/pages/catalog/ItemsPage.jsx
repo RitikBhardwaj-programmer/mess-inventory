@@ -19,7 +19,8 @@ const EMPTY_FORM = {
 };
 
 export default function ItemsPage() {
-  const { api } = useAuth();
+  const { user, api } = useAuth();
+  const canEdit = user.role === 'ADMIN';
   const [categoryFilter, setCategoryFilter] = useState('');
   const [activeFilter, setActiveFilter] = useState('');
 
@@ -129,15 +130,19 @@ export default function ItemsPage() {
         />
       ),
     },
-    {
-      key: 'actions',
-      label: 'Action',
-      render: (row) => (
-        <button type="button" className="btn-secondary" onClick={() => openEdit(row)}>
-          Edit
-        </button>
-      ),
-    },
+    ...(canEdit
+      ? [
+          {
+            key: 'actions',
+            label: 'Action',
+            render: (row) => (
+              <button type="button" className="btn-secondary" onClick={() => openEdit(row)}>
+                Edit
+              </button>
+            ),
+          },
+        ]
+      : []),
   ];
 
   const pageErrors = collectPageErrors(action.errors, action.fieldErrors, [
@@ -173,9 +178,13 @@ export default function ItemsPage() {
             </select>
           </label>
         </div>
-        <button type="button" onClick={openCreate}>
-          Add item
-        </button>
+        {canEdit ? (
+          <button type="button" onClick={openCreate}>
+            Add item
+          </button>
+        ) : (
+          <p className="meta">Read-only list. Only the Admin can add or edit items.</p>
+        )}
       </div>
 
       <DataTable

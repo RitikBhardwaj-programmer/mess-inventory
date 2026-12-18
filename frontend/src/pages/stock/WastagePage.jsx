@@ -13,12 +13,10 @@ function blankRow(key) {
   return { key, item: '', quantity: '', reason: '' };
 }
 
-export default function WastagePage({ embedded = false } = {}) {
+export default function WastagePage() {
   const { user, api } = useAuth();
-  const isAdmin = user.role === 'ADMIN';
   const isMess = user.role === 'MESS_MANAGER';
 
-  const [location, setLocation] = useState(() => (isMess ? String(user.mess) : 'store'));
   const [date, setDate] = useState(() => today());
   const [note, setNote] = useState('');
   const [rows, setRows] = useState(() => [blankRow(1)]);
@@ -26,14 +24,11 @@ export default function WastagePage({ embedded = false } = {}) {
   const [notice, setNotice] = useState('');
 
   const action = useAction();
-  const messesState = useApiGet(isAdmin ? '/api/messes/' : null);
   const itemsState = useApiGet('/api/items/');
 
   const balancePath = isMess
     ? `/api/stock/balances/messes/${user.mess}/`
-    : location === 'store'
-      ? '/api/stock/balances/store/'
-      : `/api/stock/balances/messes/${location}/`;
+    : '/api/stock/balances/store/';
   const balancesState = useApiGet(balancePath);
 
   const stockMap = new Map(
@@ -90,9 +85,6 @@ export default function WastagePage({ embedded = false } = {}) {
         reason: r.reason.trim(),
       })),
     };
-    if (isAdmin) {
-      body.mess = location === 'store' ? null : Number(location);
-    }
 
     let saved = null;
     const ok = await action.run(async () => {
@@ -108,9 +100,9 @@ export default function WastagePage({ embedded = false } = {}) {
     }
   }
 
-  const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['mess', 'date', 'note']);
+  const pageErrors = collectPageErrors(action.errors, action.fieldErrors, ['date', 'note']);
 
-  const prereqError = messesState.error || itemsState.error || balancesState.error;
+  const prereqError = itemsState.error || balancesState.error;
 
   const content = (
     <>
@@ -119,34 +111,12 @@ export default function WastagePage({ embedded = false } = {}) {
         loading={false}
         error={prereqError}
         onRetry={() => {
-          if (isAdmin) messesState.reload();
           itemsState.reload();
           balancesState.reload();
         }}
       >
         <form onSubmit={submit}>
           <div className="form-grid">
-            {isAdmin && (
-              <label>
-                Location
-                <select
-                  value={location}
-                  onChange={(e) => {
-                    setLocation(e.target.value);
-                    action.clear();
-                  }}
-                >
-                  <option value="store">Store</option>
-                  {(messesState.data || []).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                      {m.is_active ? '' : ' (inactive)'}
-                    </option>
-                  ))}
-                </select>
-                <FieldError messages={action.fieldErrors.mess} />
-              </label>
-            )}
             <label>
               Date
               <input
@@ -160,7 +130,7 @@ export default function WastagePage({ embedded = false } = {}) {
               <FieldError messages={action.fieldErrors.date} />
             </label>
             <label>
-              Note {isAdmin ? '(required if older than 3 days)' : '(optional)'}
+              Note (optional)
               <input
                 type="text"
                 maxLength={500}
@@ -192,5 +162,5 @@ export default function WastagePage({ embedded = false } = {}) {
     </>
   );
 
-  return embedded ? content : <PageFrame title="Record wastage">{content}</PageFrame>;
+  return <PageFrame title="Record wastage">{content}</PageFrame>;
 }

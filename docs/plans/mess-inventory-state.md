@@ -228,7 +228,8 @@ Nothing.
 - `UnitKey` holds the normalised code and name of each unit. Its unique constraint is the duplicate
   check, so two requests at once cannot both win. Write units through `catalog/services.py` only.
 - Category, item, mess and vendor names are unique, ignoring case.
-- Admin and Store Manager can both edit items (user decision, 2026-12-15).
+- ~~Admin and Store Manager can both edit items (user decision, 2026-12-15).~~ Replaced on
+  2026-12-18: only the Admin adds and edits units and items (teachers' review).
 - A Mess Manager cannot be activated while their mess is inactive.
 - `manage.py makemigrations` fails while a hand-written migration depends on one that does not
   exist yet. Generate the schema migration first, then write the data migration.
@@ -239,8 +240,13 @@ Nothing.
     units by id. A user change locks the active Admins by id, then the user, then the mess. New
     code must keep both. Lock users, messes and vendors with `no_key=True`: a plain lock also
     blocks the foreign key checks of other writes, and that can end in a deadlock.
-  - The Admin can make every kind of entry, because only the Admin can enter an old date (AC11).
-    Accept and dispute belong to the receiving manager only.
+  - ~~The Admin can make every kind of entry~~ Replaced on 2026-12-18: the Admin makes no new
+    entries (403 on all six entry endpoints); it cancels, resolves and corrects. Tests and
+    `seed_demo` still call the services as the Admin for back-dated setup rows
+    (`stock/tests/helpers.through_service`). Accept and dispute belong to the receiving manager
+    only.
+  - Nobody adjusts a mess's stock (user decision 2026-12-18); adjustments are the Store Manager's,
+    at the store.
   - Correct: the Store Manager corrects store receipts, wastage and adjustments; a Mess Manager
     their own consumption and wastage; the Admin everything. Only the Admin corrects an accepted
     issue or return (both sides confirmed it) and the rows of a resolved dispute.
@@ -256,6 +262,15 @@ Nothing.
   - The rows of "Resolve as loss" have the date of the disputed issue.
   - The Store Manager sees the rows that touch the store, not what happens inside a mess.
   - `invoice_no` is optional, because a vendor may give no bill.
+- Teachers' review changes (2026-12-18, plan [role-changes-2026-12.md](role-changes-2026-12.md)):
+  - Vendor bill: `stock.ReceiptBill`, one per `StockRequest`, bytes in Postgres, append-only by
+    trigger (migration 0004). `POST/GET /api/stock/movements/<pk>/bill/`. Type from magic bytes,
+    2 MB, body size checked before Django reads it. A correction is a new save, so its rows have
+    no bill; the bill stays on the original receipt row.
+  - Reports: `reports/scope.py` limits every report to the role's History rows. Pages at
+    `/store/reports/:report` and `/mess/reports/:report`; one `pages/reports/ReportsPage.jsx`.
+  - Open: nobody can record a missed entry older than 3 days, and nobody can use up an inactive
+    mess's stock once its manager is gone. Both need a user decision.
   - "One consumption row per mess, item and date" is checked under the item lock. A constraint
     cannot express it, because whether a row is reversed is in another row.
 

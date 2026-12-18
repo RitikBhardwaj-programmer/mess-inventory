@@ -2,24 +2,31 @@
 
 from decimal import Decimal
 
+from django.db import IntegrityError, transaction
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils.http import content_disposition_header
 from rest_framework import generics, status
+from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsAdminRole, IsMessManager, IsStoreManager, limit_to_own_mess
 from catalog.models import Item, Mess
-from stock import serializers, services
+from stock import bills, serializers, services
 from stock.filters import BalanceFilter, MovementFilter
-from stock.models import StockMovement
+from stock.models import ReceiptBill, StockMovement
 from stock.permissions import entry_mess, visible_movements
 
 
 def _with_details(movements):
-    return movements.select_related(
-        "item__unit", "mess", "vendor", "created_by", "reversal"
-    ).prefetch_related("events__actor")
+    return bills.with_has_bill(
+        movements.select_related(
+            "item__unit", "mess", "vendor", "created_by", "reversal"
+        ).prefetch_related("events__actor")
+    )
 
 
 def _validated(serializer_class, request):
@@ -43,10 +50,11 @@ def _movement_response(movement):
 
 
 # --- New entries ---
+# The Admin makes no entries: the managers record stock, the Admin corrects and resolves.
 
 
 class ReceiptView(APIView):
-    permission_classes = [IsStoreManager | IsAdminRole]
+    permission_classes = [IsStoreManager]
 
     def post(self, request):
         data = _validated(serializers.ReceiptSerializer, request)
@@ -54,7 +62,7 @@ class ReceiptView(APIView):
 
 
 class IssueView(APIView):
-    permission_classes = [IsStoreManager | IsAdminRole]
+    permission_classes = [IsStoreManager]
 
     def post(self, request):
         data = _validated(serializers.IssueSerializer, request)
@@ -74,25 +82,25 @@ class _LocationEntryView(APIView):
 
 
 class ReturnView(_LocationEntryView):
-    permission_classes = [IsMessManager | IsAdminRole]
+    permission_classes = [IsMessManager]
     serializer_class = serializers.MessEntrySerializer
     service = staticmethod(services.return_stock)
 
 
 class ConsumptionView(_LocationEntryView):
-    permission_classes = [IsMessManager | IsAdminRole]
+    permission_classes = [IsMessManager]
     serializer_class = serializers.MessEntrySerializer
     service = staticmethod(services.consume)
 
 
 class WastageView(_LocationEntryView):
-    permission_classes = [IsStoreManager | IsMessManager | IsAdminRole]
+    permission_classes = [IsStoreManager | IsMessManager]
     serializer_class = serializers.WastageSerializer
     service = staticmethod(services.waste)
 
 
 class AdjustmentView(_LocationEntryView):
-    permission_classes = [IsStoreManager | IsAdminRole]
+    permission_classes = [IsStoreManager]
     serializer_class = serializers.AdjustmentSerializer
     service = staticmethod(services.adjust)
 
@@ -231,6 +239,70 @@ class MovementCorrectView(APIView):
         services.check_correctable(request.user, movement, fields)
         data = _validated(serializers.CorrectSerializer, request)
         return _entry_response(services.correct(request.user, movements, pk, data))
+
+
+class ReceiptBillView(APIView):
+    """The vendor's bill or challan of the save a receipt row belongs to.
+
+    GET downloads it (Admin and Store Manager). POST attaches it once (Store Manager only):
+    a bill is evidence, so a second one is refused with 409 instead of replacing the first.
+    """
+
+    parser_classes = [MultiPartParser]
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsStoreManager()]
+        return [(IsStoreManager | IsAdminRole)()]
+
+    def _receipt(self, request, pk):
+        # Rows of a vendor delivery only: a correction's new receipt row is not a second
+        # delivery, so it gets no bill of its own (the original row keeps the bill).
+        receipts = bills.takes_bill(visible_movements(request.user))
+        return get_object_or_404(receipts, pk=pk)
+
+    def get(self, request, pk):
+        receipt = self._receipt(request, pk)
+        bill = ReceiptBill.objects.filter(request_id=receipt.request_id).first()
+        if bill is None:
+            raise NotFound("This receipt has no bill.")
+        response = HttpResponse(bytes(bill.data), content_type=bill.content_type)
+        response["Content-Disposition"] = content_disposition_header(True, bill.filename)
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "no-store"
+        return response
+
+    def post(self, request, pk):
+        receipt = self._receipt(request, pk)
+        if ReceiptBill.objects.filter(request_id=receipt.request_id).exists():
+            return _bill_exists()
+        # Before `request.FILES`, which reads the whole body to disk.
+        bills.check_body_size(request)
+        data, content_type, filename = bills.read_upload(request.FILES.get("file"))
+        try:
+            with transaction.atomic():
+                ReceiptBill.objects.create(
+                    request_id=receipt.request_id,
+                    filename=filename,
+                    content_type=content_type,
+                    size=len(data),
+                    data=data,
+                    uploaded_by=request.user,
+                )
+        except IntegrityError:
+            # Another upload for the same save won the race.
+            return _bill_exists()
+        return Response(
+            {"filename": filename, "content_type": content_type, "size": len(data)},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+def _bill_exists():
+    return Response(
+        {"detail": "This receipt already has a bill. A bill cannot be replaced."},
+        status=status.HTTP_409_CONFLICT,
+    )
 
 
 # --- Balances ---

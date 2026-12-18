@@ -150,20 +150,20 @@ describe('temporary password dialog', () => {
 });
 
 describe('units access', () => {
-  test('admin sees read-only units while store manager gets Add unit', async () => {
+  test('only the admin gets Add unit; the store manager sees a read-only list', async () => {
     const unitList = [{ id: 1, code: 'kg', name: 'Kilogram', allows_decimal: true }];
     open(
       '/admin/units',
       makeClient(ADMIN, async () => unitList),
     );
-    await screen.findByText('Kilogram');
-    expect(screen.queryByRole('button', { name: 'Add unit' })).toBeNull();
+    await screen.findByRole('button', { name: 'Add unit' });
 
     cleanup();
     open(
       '/store/units',
       makeClient(STORE, async () => unitList),
     );
-    await screen.findByRole('button', { name: 'Add unit' });
+    await screen.findByText('Kilogram');
+    expect(screen.queryByRole('button', { name: 'Add unit' })).toBeNull();
   });
 });

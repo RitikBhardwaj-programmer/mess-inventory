@@ -77,6 +77,27 @@ describe('refresh on 401', () => {
     expect(calls(fetchImpl, REFRESH)[0][1].headers['X-Requested-With']).toBe('XMLHttpRequest');
   });
 
+  test('a file upload is sent as FormData with no JSON type, also after a refresh', async () => {
+    const BILL = '/api/stock/movements/41/bill/';
+    const { client, fetchImpl } = await loggedInClient({
+      [BILL]: accepts('A2', { filename: 'bill.pdf' }),
+      [REFRESH]: () => json(200, { access: 'A2', user: USER }),
+    });
+    const form = new FormData();
+    form.append('file', new File(['%PDF-1.4'], 'bill.pdf', { type: 'application/pdf' }));
+
+    expect(await client.request(BILL, { method: 'POST', body: form })).toEqual({
+      filename: 'bill.pdf',
+    });
+
+    const sent = calls(fetchImpl, BILL);
+    expect(sent).toHaveLength(2); // First with the old token, then the retry.
+    for (const [, init] of sent) {
+      expect(init.body).toBe(form);
+      expect(init.headers['Content-Type']).toBeUndefined();
+    }
+  });
+
   test('parallel requests share one refresh, because the cookie rotates', async () => {
     const { client, fetchImpl } = await loggedInClient({
       [ME]: accepts('A2', USER),

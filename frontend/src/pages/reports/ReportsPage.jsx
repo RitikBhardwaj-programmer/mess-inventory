@@ -8,6 +8,7 @@ import PageFrame from '../../components/PageFrame.jsx';
 import { monthStart, today } from '../../lib/dates.js';
 import { collectPageErrors } from '../../lib/errors.js';
 import { formatQuantity } from '../../lib/quantity.js';
+import { saveFile } from '../../lib/saveFile.js';
 
 const REPORT_TYPES = [
   ['issues', 'Issues'],
@@ -17,19 +18,36 @@ const REPORT_TYPES = [
   ['losses', 'Losses'],
 ];
 
-function buildQuery(reportType, values) {
+// Each role sees the reports of its own data (the same rows as its History page). The server
+// enforces this; the page only hides what would give 403.
+const ROLE_REPORTS = {
+  ADMIN: { base: '/admin/reports', types: REPORT_TYPES.map(([k]) => k) },
+  STORE_MANAGER: { base: '/store/reports', types: ['issues', 'item-ledger', 'losses'] },
+  MESS_MANAGER: { base: '/mess/reports', types: REPORT_TYPES.map(([k]) => k) },
+};
+
+// The location a manager's ledger and losses always use; null for the Admin, who chooses.
+function fixedLocation(user) {
+  if (user.role === 'STORE_MANAGER') return 'store';
+  if (user.role === 'MESS_MANAGER') return String(user.mess);
+  return null;
+}
+
+function buildQuery(reportType, values, user) {
   const params = new URLSearchParams();
+  const location = fixedLocation(user) ?? values.location;
   if (values.date_from) params.set('date_from', values.date_from);
   if (values.date_to) params.set('date_to', values.date_to);
   if (reportType === 'item-ledger') {
     if (values.item) params.set('item', values.item);
-    if (values.location) params.set('location', values.location);
+    if (location) params.set('location', location);
   } else if (reportType === 'losses') {
-    if (values.location) params.set('location', values.location);
+    if (location) params.set('location', location);
     if (values.item) params.set('item', values.item);
     if (values.category) params.set('category', values.category);
   } else {
-    if (values.mess) params.set('mess', values.mess);
+    // A Mess Manager's reports are always for their own mess; the server adds it.
+    if (values.mess && user.role !== 'MESS_MANAGER') params.set('mess', values.mess);
     if (values.item) params.set('item', values.item);
     if (values.category) params.set('category', values.category);
   }
@@ -38,12 +56,16 @@ function buildQuery(reportType, values) {
 
 export default function ReportsPage() {
   const { report: rawType } = useParams();
-  const reportType = REPORT_TYPES.some(([k]) => k === rawType) ? rawType : 'issues';
+  const { user, download } = useAuth();
+  const { base, types } = ROLE_REPORTS[user.role];
+  const reportType = types.includes(rawType) ? rawType : types[0];
+  const visibleTypes = REPORT_TYPES.filter(([k]) => types.includes(k));
+  const fixed = fixedLocation(user);
   const [searchParams, setSearchParams] = useSearchParams();
-  const { download } = useAuth();
   const downloadAction = useAction();
 
-  const messesState = useApiGet('/api/messes/');
+  // A Mess Manager chooses no mess or location, so needs no list of messes.
+  const messesState = useApiGet(user.role === 'MESS_MANAGER' ? null : '/api/messes/');
   const itemsState = useApiGet('/api/items/');
   const categoriesState = useApiGet('/api/categories/');
 
@@ -72,36 +94,26 @@ export default function ReportsPage() {
   };
 
   const readyToLoad =
-    reportType !== 'item-ledger' || (applied.item !== '' && applied.location !== '');
+    reportType !== 'item-ledger' || (applied.item !== '' && (fixed || applied.location) !== '');
 
-  const appliedQuery = buildQuery(reportType, applied).toString();
+  const appliedQuery = buildQuery(reportType, applied, user).toString();
   const reportState = useApiGet(readyToLoad ? `/api/reports/${reportType}/?${appliedQuery}` : null);
   const reportData = reportState.data;
 
   function applyFilters(event) {
     event.preventDefault();
-    const next = buildQuery(reportType, draft);
+    const next = buildQuery(reportType, draft, user);
     setSearchParams(next);
   }
 
   async function triggerExport(fmt) {
-    const params = buildQuery(reportType, applied);
+    const params = buildQuery(reportType, applied, user);
     params.set('export', fmt);
     const url = `/api/reports/${reportType}/?${params.toString()}`;
 
     await downloadAction.run(async () => {
       const { blob, filename } = await download(url);
-      const objectUrl = URL.createObjectURL(blob);
-      try {
-        const anchor = document.createElement('a');
-        anchor.href = objectUrl;
-        anchor.download = filename;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-      } finally {
-        URL.revokeObjectURL(objectUrl);
-      }
+      saveFile(blob, filename);
     });
   }
 
@@ -112,10 +124,10 @@ export default function ReportsPage() {
   return (
     <PageFrame title={reportData?.title || 'Reports'}>
       <div className="actions" style={{ marginBottom: '16px' }}>
-        {REPORT_TYPES.map(([key, label]) => (
+        {visibleTypes.map(([key, label]) => (
           <Link
             key={key}
-            to={`/admin/reports/${key}?${buildQuery(key, switchValues)}`}
+            to={`${base}/${key}?${buildQuery(key, switchValues, user)}`}
             className={reportType === key ? 'btn' : 'btn btn-secondary'}
             aria-current={reportType === key ? 'page' : undefined}
           >
@@ -145,7 +157,12 @@ export default function ReportsPage() {
             />
           </label>
 
-          {reportType === 'item-ledger' || reportType === 'losses' ? (
+          {fixed !== null && (reportType === 'item-ledger' || reportType === 'losses') ? (
+            <p className="meta">
+              Location: {user.role === 'STORE_MANAGER' ? 'Store' : 'your mess'}
+            </p>
+          ) : user.role === 'MESS_MANAGER' ? null : reportType === 'item-ledger' ||
+            reportType === 'losses' ? (
             <label>
               Location
               <select
@@ -260,7 +277,11 @@ export default function ReportsPage() {
       <ErrorList messages={collectPageErrors(downloadAction.errors, downloadAction.fieldErrors)} />
 
       {!readyToLoad ? (
-        <p className="meta">Choose an item and location, then click Show report.</p>
+        <p className="meta">
+          {fixed === null
+            ? 'Choose an item and location, then click Show report.'
+            : 'Choose an item, then click Show report.'}
+        </p>
       ) : (
         <LoadState
           loading={reportState.loading && !reportData}

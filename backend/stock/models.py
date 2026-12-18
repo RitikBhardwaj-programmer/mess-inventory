@@ -200,3 +200,26 @@ class MovementEvent(models.Model):
 
     def __str__(self):
         return f"#{self.movement_id}: {self.from_status} -> {self.to_status}"
+
+
+class ReceiptBill(models.Model):
+    """The vendor's bill or challan of one receipt save, as a PDF, JPEG or PNG.
+
+    The bytes live in the database: the hosting has no lasting disk, and a bill is small. One
+    bill per save; like the ledger, it is never changed or deleted (trigger of migration 0004).
+    """
+
+    MAX_SIZE = 2 * 1024 * 1024
+
+    request = models.OneToOneField(StockRequest, on_delete=models.PROTECT, related_name="bill")
+    filename = models.CharField(max_length=150)
+    content_type = models.CharField(max_length=50)
+    size = models.PositiveIntegerField()
+    data = models.BinaryField()
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="receipt_bills"
+    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Bill {self.filename} of {self.request}"

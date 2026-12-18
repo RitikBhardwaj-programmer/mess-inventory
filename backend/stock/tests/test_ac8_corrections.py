@@ -1,7 +1,11 @@
 """AC8: a correction never edits a row. It adds a reversal and, if wanted, a new row."""
 
+from decimal import Decimal
+from uuid import uuid4
+
 import pytest
 
+from stock import services
 from stock.models import StockMovement
 from stock.tests.helpers import (
     ADJUSTMENTS,
@@ -510,14 +514,17 @@ def test_ac8_a_correction_cannot_choose_an_inactive_vendor_or_mess(
 
 
 def test_ac8_who_may_correct_which_row(
-    receive, stock_mess, store, mess, admin, mess_a, rice, store_stock, mess_stock
+    receive, stock_mess, store, mess, admin, admin_user, mess_a, rice, store_stock, mess_stock
 ):
     [issue] = stock_mess({rice: 40})
     receive({rice: 10})
     [eaten] = save(mess, CONSUMPTION, {rice: 1})
     [mess_waste] = save(mess, WASTAGE, [{"item": rice.pk, "quantity": "1", "reason": "spoiled"}])
-    adjust = {"item": rice.pk, "quantity": "1", "direction": "DECREASE", "reason": "count"}
-    [mess_adjustment] = save(admin, ADJUSTMENTS, [adjust], mess=mess_a.pk)
+    # No API makes a mess adjustment any more, but older rows (from the Admin) exist.
+    adjust = {"item": rice, "quantity": Decimal("1"), "direction": "DECREASE", "reason": "count"}
+    data = {"request_id": uuid4(), "date": services.today(), "note": "", "rows": [adjust]}
+    movements, _ = services.adjust(admin_user, mess_a, data)
+    mess_adjustment = {"id": movements[0].pk}
     [returned] = save(mess, RETURNS, {rice: 1})
     post(store, f"{STOCK}returns/{returned['id']}/accept/", expect=200)
     before = StockMovement.objects.count()
@@ -538,10 +545,10 @@ def test_ac8_who_may_correct_which_row(
     assert (store_stock(), mess_stock()) == ({"Rice": 10}, {"Rice": 40})
 
 
-def test_ac8_no_endpoint_edits_or_deletes_a_row(receive, admin, rice):
+def test_ac8_no_endpoint_edits_or_deletes_a_row(receive, admin, store, rice):
     [row] = receive({rice: 10})
 
-    for url in (f"{MOVEMENTS}{row['id']}/", MOVEMENTS, ISSUES):
-        assert admin.put(url, {}, format="json").status_code == 405
-        assert admin.patch(url, {"quantity": "1"}, format="json").status_code == 405
-        assert admin.delete(url).status_code == 405
+    for client, url in ((admin, f"{MOVEMENTS}{row['id']}/"), (admin, MOVEMENTS), (store, ISSUES)):
+        assert client.put(url, {}, format="json").status_code == 405
+        assert client.patch(url, {"quantity": "1"}, format="json").status_code == 405
+        assert client.delete(url).status_code == 405

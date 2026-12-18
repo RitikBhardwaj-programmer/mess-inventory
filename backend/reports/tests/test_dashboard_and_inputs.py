@@ -21,6 +21,7 @@ from stock.tests.helpers import (
     days_ago,
     post,
     save,
+    through_service,
 )
 
 pytestmark = pytest.mark.django_db
@@ -91,8 +92,12 @@ def test_dashboard_stock_queues_and_missing_consumption_yesterday(
     assert missing_names == ["Mess A", "Mess B"]
 
 
-def test_dashboard_limits_oldest_to_ten_in_date_order(admin, store, vendor, mess_a, rice):
-    save(admin, RECEIPTS, {rice: 100}, vendor=vendor.pk, date=days_ago(5), note="seed")
+def test_dashboard_limits_oldest_to_ten_in_date_order(
+    admin_user, admin, store, vendor, mess_a, rice
+):
+    through_service(
+        admin_user, "receipt", {rice: 100}, vendor=vendor, date=days_ago(5), note="seed"
+    )
     created_ids = []
     for offset in range(12):
         # Alternate dates so oldest-by-date comes first.
@@ -195,10 +200,12 @@ def test_special_characters_hindi_and_formula_injection_in_all_exports(
 
 
 def test_negative_quantity_is_not_formula_escaped_in_csv_or_text_in_xlsx(
-    admin, store, mess, vendor, mess_a, rice
+    admin_user, admin, store, mess, vendor, mess_a, rice
 ):
-    save(admin, RECEIPTS, {rice: 20}, vendor=vendor.pk, date=days_ago(5), note="seed")
-    [old_iss] = save(admin, ISSUES, {rice: 10}, mess=mess_a.pk, date=days_ago(5), note="old")
+    through_service(admin_user, "receipt", {rice: 20}, vendor=vendor, date=days_ago(5), note="seed")
+    [old_iss] = through_service(
+        admin_user, "issue", {rice: 10}, mess=mess_a, date=days_ago(5), note="old"
+    )
     post(mess, f"{STOCK}issues/{old_iss['id']}/accept/", expect=200)
     save(mess, CONSUMPTION, {rice: 4}, date=days_ago(1))
 

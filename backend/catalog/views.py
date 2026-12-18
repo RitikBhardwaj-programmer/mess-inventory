@@ -19,7 +19,7 @@ from catalog.serializers import (
 
 
 class UnitListCreateView(generics.ListAPIView):
-    permission_classes = [IsStoreManager | ((IsAdminRole | IsMessManager) & ReadOnly)]
+    permission_classes = [IsAdminRole | ((IsStoreManager | IsMessManager) & ReadOnly)]
     queryset = Unit.objects.order_by("code", "pk")
     serializer_class = UnitSerializer
     pagination_class = None
@@ -32,7 +32,7 @@ class UnitListCreateView(generics.ListAPIView):
 
 
 class UnitDetailView(generics.RetrieveAPIView):
-    permission_classes = [IsStoreManager | ((IsAdminRole | IsMessManager) & ReadOnly)]
+    permission_classes = [IsAdminRole | ((IsStoreManager | IsMessManager) & ReadOnly)]
     queryset = Unit.objects.order_by("code", "pk")
     serializer_class = UnitSerializer
 
@@ -80,7 +80,7 @@ class CategoryDetailView(generics.RetrieveAPIView):
 
 
 class ItemListCreateView(generics.ListAPIView):
-    permission_classes = [(IsAdminRole | IsStoreManager) | (IsMessManager & ReadOnly)]
+    permission_classes = [IsAdminRole | ((IsStoreManager | IsMessManager) & ReadOnly)]
     queryset = Item.objects.select_related("category", "unit").order_by("name", "pk")
     serializer_class = ItemSerializer
     filterset_fields = ["is_active", "category", "unit"]
@@ -92,7 +92,7 @@ class ItemListCreateView(generics.ListAPIView):
 
 
 class ItemDetailView(generics.RetrieveAPIView):
-    permission_classes = [(IsAdminRole | IsStoreManager) | (IsMessManager & ReadOnly)]
+    permission_classes = [IsAdminRole | ((IsStoreManager | IsMessManager) & ReadOnly)]
     queryset = Item.objects.select_related("category", "unit").order_by("name", "pk")
     serializer_class = ItemSerializer
 

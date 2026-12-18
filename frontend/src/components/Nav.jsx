@@ -5,7 +5,6 @@ export const ROLE_NAV = {
   ADMIN: [
     { to: '/admin', label: 'Dashboard', end: true },
     { to: '/admin/disputes', label: 'Disputes' },
-    { to: '/admin/entries/new', label: 'New entry' },
     { to: '/admin/history', label: 'History' },
     { to: '/admin/reports', label: 'Reports' },
     { to: '/admin/items', label: 'Items' },
@@ -24,6 +23,7 @@ export const ROLE_NAV = {
     { to: '/store/adjustments/new', label: 'Adjustment' },
     { to: '/store/stock', label: 'Stock' },
     { to: '/store/history', label: 'History' },
+    { to: '/store/reports', label: 'Reports' },
     { to: '/store/items', label: 'Items' },
     { to: '/store/units', label: 'Units' },
   ],
@@ -34,6 +34,7 @@ export const ROLE_NAV = {
     { to: '/mess/wastage/new', label: 'Wastage' },
     { to: '/mess/stock', label: 'Stock' },
     { to: '/mess/history', label: 'History' },
+    { to: '/mess/reports', label: 'Reports' },
   ],
 };
 

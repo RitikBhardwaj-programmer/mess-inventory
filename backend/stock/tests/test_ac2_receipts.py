@@ -3,7 +3,7 @@
 import pytest
 
 from stock.models import StockMovement, StockRequest
-from stock.tests.helpers import RECEIPTS, days_ago, entry, post
+from stock.tests.helpers import RECEIPTS, WASTAGE, days_ago, entry, post
 
 pytestmark = pytest.mark.django_db
 
@@ -102,11 +102,12 @@ def test_ac2_receipt_without_rows_is_refused(store, vendor):
     assert "rows" in post(store, RECEIPTS, entry([], vendor=vendor.pk), expect=400).json()
 
 
-def test_ac1_new_item_from_the_receipt_form_goes_through_the_item_api(
-    store, receive, rice, store_stock
+def test_ac1_only_the_admin_adds_an_item_and_the_store_can_receive_it(
+    admin, store, receive, rice, store_stock
 ):
     body = {"name": "Saffron", "category": rice.category_id, "unit": rice.unit_id}
-    item_id = post(store, "/api/items/", body, expect=201).json()["id"]
+    post(store, "/api/items/", body, expect=403)
+    item_id = post(admin, "/api/items/", body, expect=201).json()["id"]
 
     receive([{"item": item_id, "quantity": "2"}])
 
@@ -137,10 +138,12 @@ def test_a_request_id_is_refused_for_other_content(store, vendor, rice, store_st
 
 
 def test_a_request_id_of_another_user_is_refused_and_shows_nothing(
-    admin, store, vendor, rice, store_stock
+    mess, store, receive, rice, store_stock
 ):
-    body = entry({rice: 10}, vendor=vendor.pk)
-    post(store, RECEIPTS, body, expect=201)
+    # Wastage is the one entry that both managers may make, each at their own location.
+    receive({rice: 10})
+    body = entry([{"item": rice.pk, "quantity": "1", "reason": "rats"}])
+    post(store, WASTAGE, body, expect=201)
 
-    assert list(post(admin, RECEIPTS, body, expect=400).json()) == ["request_id"]
-    assert store_stock() == {"Rice": 10}
+    assert list(post(mess, WASTAGE, body, expect=400).json()) == ["request_id"]
+    assert store_stock() == {"Rice": 9}

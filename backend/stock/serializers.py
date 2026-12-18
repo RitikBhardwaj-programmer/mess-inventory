@@ -10,7 +10,8 @@ from rest_framework import serializers
 
 from catalog.models import Item, Mess, Vendor
 from config.fields import IdField
-from stock.models import MovementEvent, StockMovement
+from stock import bills
+from stock.models import MovementEvent, ReceiptBill, StockMovement
 
 MAX_ROWS = 200
 
@@ -156,6 +157,8 @@ class MovementSerializer(serializers.ModelSerializer):
     vendor_name = serializers.CharField(source="vendor.name", default=None)
     created_by_name = serializers.SerializerMethodField()
     reversed_by = serializers.SerializerMethodField()
+    has_bill = serializers.SerializerMethodField()
+    takes_bill = serializers.SerializerMethodField()
     events = EventSerializer(many=True)
 
     class Meta:
@@ -175,6 +178,8 @@ class MovementSerializer(serializers.ModelSerializer):
             "vendor",
             "vendor_name",
             "invoice_no",
+            "has_bill",
+            "takes_bill",
             "reason",
             "note",
             "reverses",
@@ -193,6 +198,24 @@ class MovementSerializer(serializers.ModelSerializer):
     def get_reversed_by(self, movement):
         reversal = getattr(movement, "reversal", None)
         return reversal.pk if reversal else None
+
+    def get_has_bill(self, movement):
+        """Lists annotate it (`bills.with_has_bill`); a single new row asks the database."""
+        if movement.type != StockMovement.Type.RECEIPT:
+            return False
+        annotated = getattr(movement, "has_bill", None)
+        if annotated is not None:
+            return annotated
+        return ReceiptBill.objects.filter(request_id=movement.request_id).exists()
+
+    def get_takes_bill(self, movement):
+        """A receipt row of a vendor delivery, not of a correction (`bills.takes_bill`)."""
+        if movement.type != StockMovement.Type.RECEIPT:
+            return False
+        annotated = getattr(movement, "takes_bill", None)
+        if annotated is not None:
+            return annotated
+        return movement.request.action == bills.RECEIPT_ACTION
 
 
 class BalanceSerializer(serializers.ModelSerializer):

@@ -71,6 +71,11 @@ urlpatterns = [
         views.MovementCorrectView.as_view(),
         name="stock-movement-correct",
     ),
+    path(
+        "stock/movements/<int:pk>/bill/",
+        views.ReceiptBillView.as_view(),
+        name="stock-movement-bill",
+    ),
     path("stock/balances/store/", views.StoreBalanceView.as_view(), name="stock-store-balance"),
     path(
         "stock/balances/messes/<int:pk>/",

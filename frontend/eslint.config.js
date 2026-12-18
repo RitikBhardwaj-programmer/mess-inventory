@@ -20,6 +20,8 @@ export default [
         crypto: 'readonly',
         document: 'readonly',
         fetch: 'readonly',
+        File: 'readonly',
+        FormData: 'readonly',
         navigator: 'readonly',
         Response: 'readonly',
         setTimeout: 'readonly',

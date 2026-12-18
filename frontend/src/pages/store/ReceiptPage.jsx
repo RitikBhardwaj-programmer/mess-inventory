@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useAction } from '../../api/useAction.js';
 import { useApiGet } from '../../api/useApiGet.js';
 import { useAuth } from '../../auth/AuthContext.jsx';
-import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import EntryRows from '../../components/EntryRows.jsx';
 import { ErrorList, FieldError, LoadState, Notice } from '../../components/Messages.jsx';
 import PageFrame from '../../components/PageFrame.jsx';
+import { BILL_ACCEPT, billUrl, checkBillFile } from '../../lib/bills.js';
 import { earliestDate, today } from '../../lib/dates.js';
 import { collectPageErrors } from '../../lib/errors.js';
 import { checkQuantity } from '../../lib/quantity.js';
@@ -14,15 +14,13 @@ function blankRow(key) {
   return { key, item: '', quantity: '' };
 }
 
-export default function ReceiptPage({ embedded = false } = {}) {
+export default function ReceiptPage() {
   const { user, api } = useAuth();
   const vendorsState = useApiGet('/api/vendors/?is_active=true');
   const itemsState = useApiGet('/api/items/?is_active=true');
-  const categoriesState = useApiGet('/api/categories/');
-  const unitsState = useApiGet('/api/units/');
 
   const saveAction = useAction();
-  const newItemAction = useAction();
+  const billAction = useAction();
 
   const [vendor, setVendor] = useState('');
   const [date, setDate] = useState(() => today());
@@ -31,22 +29,13 @@ export default function ReceiptPage({ embedded = false } = {}) {
   const [rows, setRows] = useState(() => [blankRow(1)]);
   const [nextKey, setNextKey] = useState(2);
   const [notice, setNotice] = useState('');
+  const [billFile, setBillFile] = useState(null);
+  const [billError, setBillError] = useState('');
+  // A new key empties the file input after a save.
+  const [billInputKey, setBillInputKey] = useState(0);
 
-  const [newItemOpen, setNewItemOpen] = useState(false);
-  const [extraItems, setExtraItems] = useState([]);
-  const [newItemForm, setNewItemForm] = useState({
-    name: '',
-    category: '',
-    unit: '',
-    reorder_level: '',
-  });
-
+  const items = itemsState.data || [];
   const vendors = vendorsState.data || [];
-  const fetchedItems = itemsState.data || [];
-  const fetchedIds = new Set(fetchedItems.map((item) => item.id));
-  const items = [...fetchedItems, ...extraItems.filter((item) => !fetchedIds.has(item.id))];
-  const categories = categoriesState.data || [];
-  const units = unitsState.data || [];
   const itemsById = new Map(items.map((item) => [String(item.id), item]));
 
   function changeRow(idx, patch) {
@@ -64,52 +53,17 @@ export default function ReceiptPage({ embedded = false } = {}) {
     saveAction.removeRow(idx);
   }
 
-  function openNewItem() {
-    newItemAction.clear();
-    setNewItemForm({
-      name: '',
-      category: categories[0] ? String(categories[0].id) : '',
-      unit: units[0] ? String(units[0].id) : '',
-      reorder_level: '',
-    });
-    setNewItemOpen(true);
-  }
-
-  async function saveNewItem(event) {
-    event.preventDefault();
-    let created = null;
-    const ok = await newItemAction.run(async () => {
-      created = await api('/api/items/', {
-        method: 'POST',
-        body: {
-          name: newItemForm.name.trim(),
-          category: Number(newItemForm.category),
-          unit: Number(newItemForm.unit),
-          reorder_level:
-            newItemForm.reorder_level.trim() === '' ? null : newItemForm.reorder_level.trim(),
-          is_active: true,
-        },
-      });
-    });
-    if (ok && created) {
-      setNewItemOpen(false);
-      setExtraItems((old) => [...old, created]);
-      itemsState.reload();
-      const createdId = String(created.id);
-      const emptyIdx = rows.findIndex((r) => !r.item);
-      if (emptyIdx >= 0) {
-        changeRow(emptyIdx, { item: createdId });
-      } else {
-        setRows((old) => [...old, { key: nextKey, item: createdId, quantity: '' }]);
-        setNextKey((k) => k + 1);
-      }
-      setNotice(`Added item ${created.name} (${created.unit_code}).`);
-    }
+  function chooseBill(event) {
+    const file = event.target.files?.[0] || null;
+    const message = file ? checkBillFile(file) : '';
+    setBillError(message);
+    setBillFile(message ? null : file);
   }
 
   async function submit(event) {
     event.preventDefault();
     setNotice('');
+    billAction.clear();
 
     const clientErrors = {};
     rows.forEach((row, idx) => {
@@ -126,6 +80,7 @@ export default function ReceiptPage({ embedded = false } = {}) {
       saveAction.showRowErrors(clientErrors);
       return;
     }
+    if (billError) return;
 
     let saved = null;
     const ok = await saveAction.run(async () => {
@@ -141,14 +96,28 @@ export default function ReceiptPage({ embedded = false } = {}) {
         },
       });
     });
+    if (!ok || !saved) return;
 
-    if (ok && saved) {
-      setInvoiceNo('');
-      setNote('');
-      setRows([blankRow(nextKey)]);
-      setNextKey((k) => k + 1);
-      setNotice(`Saved receipt (${saved.movements.length} row(s)).`);
+    // The receipt is saved first; the bill belongs to the whole save, so to its first row.
+    let billText = '';
+    if (billFile) {
+      const form = new FormData();
+      form.append('file', billFile);
+      const attached = await billAction.run(() =>
+        api(billUrl(saved.movements[0].id), { method: 'POST', body: form }),
+      );
+      billText = attached
+        ? ' Bill attached.'
+        : ' The bill was not attached: open the receipt in History and attach it there.';
     }
+
+    setInvoiceNo('');
+    setNote('');
+    setRows([blankRow(nextKey)]);
+    setNextKey((k) => k + 1);
+    setBillFile(null);
+    setBillInputKey((k) => k + 1);
+    setNotice(`Saved receipt (${saved.movements.length} row(s)).${billText}`);
   }
 
   const pageErrors = collectPageErrors(saveAction.errors, saveAction.fieldErrors, [
@@ -158,20 +127,16 @@ export default function ReceiptPage({ embedded = false } = {}) {
     'note',
   ]);
 
-  const prereqError =
-    vendorsState.error || itemsState.error || categoriesState.error || unitsState.error;
-
-  const content = (
-    <>
+  return (
+    <PageFrame title="Record receipt">
       <Notice>{notice}</Notice>
+      <ErrorList messages={collectPageErrors(billAction.errors, billAction.fieldErrors)} />
       <LoadState
         loading={false}
-        error={prereqError}
+        error={vendorsState.error || itemsState.error}
         onRetry={() => {
           vendorsState.reload();
           itemsState.reload();
-          categoriesState.reload();
-          unitsState.reload();
         }}
       >
         <form onSubmit={submit}>
@@ -211,7 +176,7 @@ export default function ReceiptPage({ embedded = false } = {}) {
               <FieldError messages={saveAction.fieldErrors.invoice_no} />
             </label>
             <label>
-              Note {user.role === 'ADMIN' ? '(required if older than 3 days)' : '(optional)'}
+              Note (optional)
               <input
                 type="text"
                 maxLength={500}
@@ -220,100 +185,30 @@ export default function ReceiptPage({ embedded = false } = {}) {
               />
               <FieldError messages={saveAction.fieldErrors.note} />
             </label>
+            <label>
+              Vendor bill or challan (optional, PDF/JPG/PNG, max 2 MB)
+              <input key={billInputKey} type="file" accept={BILL_ACCEPT} onChange={chooseBill} />
+              <FieldError messages={billError ? [billError] : []} />
+            </label>
           </div>
 
           <EntryRows
             rows={rows}
             items={items}
             rowErrors={saveAction.rowErrors}
-            busy={saveAction.busy}
+            busy={saveAction.busy || billAction.busy}
             onChangeRow={changeRow}
             onAddRow={addRow}
             onRemoveRow={removeRow}
-            extraActions={
-              <button type="button" className="btn-secondary" onClick={openNewItem}>
-                New item
-              </button>
-            }
           />
+          <p className="meta">Item missing from the list? Ask the Admin to add it.</p>
 
           <ErrorList messages={pageErrors} />
-          <button type="submit" disabled={saveAction.busy}>
+          <button type="submit" disabled={saveAction.busy || billAction.busy}>
             Save receipt
           </button>
         </form>
       </LoadState>
-
-      <ConfirmDialog open={newItemOpen} title="New item" onClose={() => setNewItemOpen(false)}>
-        <form onSubmit={saveNewItem}>
-          <label>
-            Name
-            <input
-              type="text"
-              maxLength={150}
-              required
-              value={newItemForm.name}
-              onChange={(e) => setNewItemForm({ ...newItemForm, name: e.target.value })}
-            />
-            <FieldError messages={newItemAction.fieldErrors.name} />
-          </label>
-          <label>
-            Category
-            <select
-              required
-              value={newItemForm.category}
-              onChange={(e) => setNewItemForm({ ...newItemForm, category: e.target.value })}
-            >
-              <option value="">Choose a category</option>
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-            <FieldError messages={newItemAction.fieldErrors.category} />
-          </label>
-          <label>
-            Unit
-            <select
-              required
-              value={newItemForm.unit}
-              onChange={(e) => setNewItemForm({ ...newItemForm, unit: e.target.value })}
-            >
-              <option value="">Choose a unit</option>
-              {units.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.code} ({u.name})
-                </option>
-              ))}
-            </select>
-            <FieldError messages={newItemAction.fieldErrors.unit} />
-          </label>
-          <label>
-            Reorder level (optional)
-            <input
-              type="text"
-              inputMode="decimal"
-              value={newItemForm.reorder_level}
-              onChange={(e) => setNewItemForm({ ...newItemForm, reorder_level: e.target.value })}
-            />
-            <FieldError messages={newItemAction.fieldErrors.reorder_level} />
-          </label>
-          <ErrorList
-            messages={collectPageErrors(newItemAction.errors, newItemAction.fieldErrors, [
-              'name',
-              'category',
-              'unit',
-              'reorder_level',
-            ])}
-          />
-          <button type="submit" disabled={newItemAction.busy}>
-            Create item
-          </button>
-        </form>
-      </ConfirmDialog>
-    </>
+    </PageFrame>
   );
-
-  return embedded ? content : <PageFrame title="Record receipt">{content}</PageFrame>;
 }

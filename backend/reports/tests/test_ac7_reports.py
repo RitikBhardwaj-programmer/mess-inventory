@@ -23,6 +23,7 @@ from stock.tests.helpers import (
     days_ago,
     post,
     save,
+    through_service,
 )
 
 pytestmark = pytest.mark.django_db
@@ -40,16 +41,20 @@ def _section_by_title(data, index=0):
 
 
 def test_ac7_issue_report_matches_ledger_per_mess_and_item(
-    admin, store, mess, other_mess, vendor, mess_a, mess_b, rice, dal
+    admin_user, admin, store, mess, other_mess, vendor, mess_a, mess_b, rice, dal
 ):
     date_from = days_ago(3)
     date_to = days_ago(1)
 
     # Stock up store on an older date (Admin with note).
-    save(admin, RECEIPTS, {rice: 200, dal: 200}, vendor=vendor.pk, date=days_ago(5), note="seed")
+    through_service(
+        admin_user, "receipt", {rice: 200, dal: 200}, vendor=vendor, date=days_ago(5), note="seed"
+    )
 
     # Outside range (before date_from, and today after date_to): excluded from totals.
-    save(admin, ISSUES, {rice: 5}, mess=mess_a.pk, date=days_ago(4), note="before range")
+    through_service(
+        admin_user, "issue", {rice: 5}, mess=mess_a, date=days_ago(4), note="before range"
+    )
     save(store, ISSUES, {rice: 7}, mess=mess_b.pk, date=days_ago(0))
 
     # Edge dates: pending and accepted issues inside [date_from, date_to].
@@ -149,10 +154,14 @@ def test_issues_and_consumption_filters_and_inactive_items(
 
 
 def test_issued_vs_consumed_excludes_store_wastage_and_adjustments(
-    admin, store, mess, vendor, mess_a, rice
+    admin_user, admin, store, mess, vendor, mess_a, rice
 ):
-    save(admin, RECEIPTS, {rice: 100}, vendor=vendor.pk, date=days_ago(5), note="seed")
-    [old_issue] = save(admin, ISSUES, {rice: 20}, mess=mess_a.pk, date=days_ago(5), note="old")
+    through_service(
+        admin_user, "receipt", {rice: 100}, vendor=vendor, date=days_ago(5), note="seed"
+    )
+    [old_issue] = through_service(
+        admin_user, "issue", {rice: 20}, mess=mess_a, date=days_ago(5), note="old"
+    )
     post(mess, f"{STOCK}issues/{old_issue['id']}/accept/", expect=200)
 
     # Inside range: issue 30 (accepted), return 4 (pending counts!), consume 10, mess waste 2.
@@ -253,11 +262,15 @@ def test_losses_merges_reason_case_and_whitespace_and_shows_disputed_issue(
 
 
 def test_item_ledger_balances_pending_reversals_loss_and_negative_day(
-    admin, store, mess, vendor, mess_a, rice
+    admin_user, admin, store, mess, vendor, mess_a, rice
 ):
     # Before range: receive 50 on day 6 ago, issue 10 (pending) on day 5 ago -> opening store = 40.
-    save(admin, RECEIPTS, {rice: 50}, vendor=vendor.pk, date=days_ago(6), note="opening")
-    [pend] = save(admin, ISSUES, {rice: 10}, mess=mess_a.pk, date=days_ago(5), note="pending")
+    through_service(
+        admin_user, "receipt", {rice: 50}, vendor=vendor, date=days_ago(6), note="opening"
+    )
+    [pend] = through_service(
+        admin_user, "issue", {rice: 10}, mess=mess_a, date=days_ago(5), note="pending"
+    )
 
     # Inside range: accept pending issue? No, keep a new pending issue inside range.
     [pend_in] = save(store, ISSUES, {rice: 5}, mess=mess_a.pk, date=days_ago(2))
@@ -315,11 +328,11 @@ def test_item_ledger_balances_pending_reversals_loss_and_negative_day(
     assert Decimal(mess_rows[-1]["balance"]) == services.balance(rice, mess_a)
 
     # Back-dated consumption before the accepted issue creates a negative day at mess_a.
-    save(
-        admin,
-        CONSUMPTION,
+    through_service(
+        admin_user,
+        "consumption",
         {rice: 5},
-        mess=mess_a.pk,
+        mess=mess_a,
         date=days_ago(4),
         note="backdated consume before arrival",
     )
